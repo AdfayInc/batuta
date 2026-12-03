@@ -1,0 +1,6 @@
+# dependencias y cosas locales
+node_modules/
+.env
+.env.*
+*.log
+.DS_Store

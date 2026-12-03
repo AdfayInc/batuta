@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Batuta: créditos</title>
+  <style>
+    @font-face { font-family: 'Atkinson Hyperlegible'; src: url('vendor/fonts/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+    @font-face { font-family: 'Atkinson Hyperlegible'; src: url('vendor/fonts/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+    @font-face { font-family: 'Bodoni Moda'; src: url('vendor/fonts/bodoni-moda-latin-500-italic.woff2') format('woff2'); font-weight: 500; font-style: italic; font-display: swap; }
+    :root { --paper: #fff; --ink: #000; --graphite: #5a5a5a; --line: #dadada; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.55 'Atkinson Hyperlegible', system-ui, sans-serif; }
+    main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1rem 4rem; }
+    h1 { font: italic 500 clamp(2.4rem, 7vw, 3.6rem)/1.05 'Bodoni Moda', Didot, Georgia, serif; margin: 0 0 0.4rem; }
+    h2 { font-size: 1.15rem; margin: 2.4rem 0 0.6rem; }
+    p, li { max-width: 40rem; }
+    .lead { color: var(--graphite); margin-top: 0; }
+    a { color: inherit; text-underline-offset: 3px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { text-align: left; vertical-align: top; padding: 0.55rem 0.6rem 0.55rem 0; border-bottom: 1px solid var(--line); }
+    th { font-weight: 700; }
+    code { font-size: 0.85em; }
+    .back { display: inline-block; margin-bottom: 1.6rem; font-weight: 700; }
+    @media (max-width: 560px) { table, tbody, tr, td, th { display: block; } thead { display: none; } td { border: 0; padding: 0.1rem 0; } tr { border-bottom: 1px solid var(--line); padding: 0.6rem 0; } }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="./">Volver a Batuta</a>
+    <h1>Créditos</h1>
+    <p class="lead">Batuta usa trabajo de otras personas que lo compartieron con licencias libres. Gracias a todas.</p>
+
+    <h2>Música</h2>
+    <p>Las diez canciones de géneros populares (bachata, cumbias, reggaetón, banda, electrónica, baladas y soundtrack) son originales: imitan el estilo de su género, no canciones existentes.</p>
+    <p>Las tres clásicas son obras de dominio público con arreglos propios: la Marcha turca (Mozart, Sonata K. 331), el primer movimiento de Eine kleine Nachtmusik (Mozart, K. 525) y el primer movimiento de la Sonata "Claro de luna" (Beethoven, op. 27 n.º 2). Sus notas se tomaron de ediciones de dominio público (Alte Mozart-Ausgabe, Mutopia, DCML).</p>
+
+    <h2>Sonidos de los instrumentos</h2>
+    <table>
+      <thead><tr><th>Instrumentos</th><th>Fuente</th><th>Licencia</th></tr></thead>
+      <tbody>
+        <tr><td>Guitarras, bajo, flauta, trompeta, corno, arpa, contrabajo, piano, violín, chelo, trombón, tuba, clarinete</td><td><a href="https://github.com/nbrosowsky/tonejs-instruments">tonejs-instruments</a> de Nicholaus Brosowsky (el piano viene del Salamander Grand Piano de Alexander Holm)</td><td><a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></td></tr>
+        <tr><td>Acordeón, sintetizador, piano eléctrico, coro, pad, clarinete, trombón y corno (GM), guitarra eléctrica, cuerdas en pizzicato</td><td>FluidR3_GM de Frank Wen, vía <a href="https://github.com/gleitz/midi-js-soundfonts">midi-js-soundfonts</a> de Benjamin Gleitzman</td><td><a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></td></tr>
+        <tr><td>Cuerdas en sección</td><td><a href="https://github.com/sgossner/VSCO-2-CE">Versilian Studios Chamber Orchestra 2 Community Edition</a></td><td>CC0</td></tr>
+        <tr><td>Bongós, congas, güiro, cabasa, shaker, palmas, platillos, bombo, toms, caja, timbales, campana</td><td><a href="https://github.com/sgossner/VCSL">Versilian Community Sample Library</a> de Versilian Studios</td><td>CC0</td></tr>
+        <tr><td>Batería TR-808</td><td>Muestras de la Roland TR-808 de Michael Fischer, vía <a href="https://github.com/smpldsnds/drum-machines">smpldsnds/drum-machines</a></td><td>Uso libre (freeware)</td></tr>
+        <tr><td>Batería TR-909</td><td>Paquete "TR-909 Drum Hits" de GRD-music- en <a href="https://freesound.org/people/GRD-music-/packs/23395/">Freesound</a></td><td>CC0</td></tr>
+      </tbody>
+    </table>
+    <p>Cambios hechos a las muestras CC BY: recorte, ajuste de volumen, desvanecido final y conversión a Ogg Vorbis. Algunas se tocan más lentas o se recortan al cargarse. El detalle está en <a href="samples/CREDITOS.md"><code>samples/CREDITOS.md</code></a>.</p>
+
+    <h2>Voces</h2>
+    <p>Las voces de los personajes (los músicos, el maestro y el limpiavidrios) se generaron con <a href="https://elevenlabs.io">ElevenLabs</a>.</p>
+
+    <h2>Programas</h2>
+    <ul>
+      <li><a href="https://threejs.org">Three.js</a>, los músicos en 3D. Licencia MIT.</li>
+      <li><a href="https://tonejs.github.io">Tone.js</a> de Yotam Mann, la orquesta. Licencia MIT.</li>
+      <li><a href="https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker">MediaPipe</a> de Google, la detección de la mano y el cuerpo con la cámara (corre en tu navegador; no se envía nada). Licencia Apache 2.0.</li>
+      <li>Tipografías <a href="https://www.brailleinstitute.org/freefont/">Atkinson Hyperlegible</a> del Braille Institute y <a href="https://github.com/indestructible-type/Bodoni">Bodoni Moda</a> de Owen Earl. Licencia SIL Open Font License 1.1.</li>
+    </ul>
+  </main>
+</body>
+</html>

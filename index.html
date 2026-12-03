@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Batuta</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='white'/><circle cx='24' cy='8' r='4' fill='black'/><path d='M5 27 L21 11' stroke='black' stroke-width='3' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/tone.js"></script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body data-screen="home">
+  <canvas id="stage" aria-hidden="true"></canvas>
+
+  <!-- INICIO -->
+  <section id="home" class="screen" aria-labelledby="title">
+    <div class="deck">
+      <header class="topbar">
+        <h1 id="title" class="logo">Batuta</h1>
+        <p class="tagline">Dirige la orquesta contestando en inglés.</p>
+        <nav class="topnav" aria-label="Ajustes">
+          <details class="pop">
+            <summary class="link-btn">Cómo se juega</summary>
+            <div class="pop-panel how">
+              <p>Cada pregunta trae cuatro respuestas: arriba, abajo, izquierda y derecha. Apunta con el dedo índice hacia la correcta antes del último clic del compás.</p>
+              <p>Si fallas, la orquesta desafina y la banda se enoja; cada acierto recupera un poco. Cuántos fallos aguanta depende de la dificultad.</p>
+              <p class="keys">Teclado: flechas o W A S D. Pausa: Esc. Tecla M: lo que piensa cada músico.</p>
+            </div>
+          </details>
+          <a class="link-btn" href="creditos.html">Créditos</a>
+          <div class="setup">
+            <span class="field-label" id="controlLabel">Diriges</span>
+            <div class="segmented small" role="radiogroup" aria-labelledby="controlLabel">
+              <button type="button" role="radio" data-control="camera" aria-checked="true">Con la mano</button>
+              <button type="button" role="radio" data-control="pointer" aria-checked="false">Con teclado o ratón</button>
+            </div>
+            <!-- la cámara y la mano: se ajustan una vez, así que van guardadas en este menú -->
+            <details id="cameraSetup" class="pop cam-menu">
+              <summary class="btn ghost small-btn"><span class="cam-dot" aria-hidden="true"></span>Cámara</summary>
+              <div class="pop-panel cam-panel">
+                <button type="button" id="camBtn" class="btn">Activar cámara</button>
+                <div id="homeCamSlot" class="cam-slot"></div>
+                <p id="camHint" class="hint">La cámara se usa solo en tu compu. No se graba ni se envía nada. Se enciende sola al elegir una canción.</p>
+                <div class="field">
+                  <span class="field-label" id="handLabel">Mano que dirige</span>
+                  <div class="segmented small" role="radiogroup" aria-labelledby="handLabel">
+                    <button type="button" role="radio" data-hand="right" aria-checked="false">Derecha</button>
+                    <button type="button" role="radio" data-hand="left" aria-checked="false">Izquierda</button>
+                    <button type="button" role="radio" data-hand="auto" aria-checked="true">La que se mueva</button>
+                  </div>
+                </div>
+                <label class="field">
+                  <span class="field-label">Sensibilidad</span>
+                  <input type="range" id="sens" min="0.6" max="1.8" step="0.1" value="1">
+                </label>
+                <button type="button" id="tuneBtn" class="btn ghost">Probar la batuta</button>
+              </div>
+            </details>
+          </div>
+        </nav>
+      </header>
+
+      <div class="deck-body">
+        <!-- el tocadiscos: la canción elegida -->
+        <aside class="turntable" aria-labelledby="nowTitle">
+          <div class="platter" aria-hidden="true">
+            <div id="record" class="record"><div id="recordLabel" class="record-label"></div><span class="spindle"></span></div>
+            <svg class="tonearm" viewBox="0 0 120 300"><circle cx="96" cy="22" r="13" /><path d="M96 22 L88 210 L60 262" /><rect x="48" y="252" width="22" height="30" rx="3" transform="rotate(28 59 267)" /></svg>
+          </div>
+          <div class="now">
+            <p class="now-num" id="nowNum"></p>
+            <h2 class="now-title" id="nowTitle"></h2>
+            <p class="now-meta" id="nowMeta"></p>
+            <div class="now-actions">
+              <button type="button" id="playBtn" class="play-btn" data-song="">
+                <span class="play-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+                <span class="play-text">Dirigir</span>
+              </button>
+              <!-- solo escuchar: suena la canción completa y gira el disco, sin jugar -->
+              <button type="button" id="listenBtn" class="listen-btn" aria-pressed="false">
+                <span class="listen-icon" aria-hidden="true">
+                  <svg class="i-phones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.6"/></svg>
+                  <svg class="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg>
+                </span>
+                <span class="listen-text">Solo escuchar</span>
+              </button>
+              <span id="listenTime" class="listen-time"></span>
+            </div>
+          </div>
+        </aside>
+
+        <div class="side">
+          <div class="lesson-pick">
+            <span class="field-label" id="lessonLabel">Tema</span>
+            <div id="lessonList" class="chips" role="radiogroup" aria-labelledby="lessonLabel"></div>
+          </div>
+          <h2 class="lesson-big" id="lessonTitle"></h2>
+          <div class="lesson-row">
+            <p class="lesson-sub" id="lessonBlurb"></p>
+            <button type="button" id="learnBtn" class="btn ghost small-btn learn-btn">Repasar el tema</button>
+          </div>
+
+          <div class="tracks-head">
+            <h2 class="tracks-title" id="songsLabel">Canciones</h2>
+            <div class="level-pick">
+              <span class="field-label" id="levelLabel">Dificultad</span>
+              <div class="segmented small levels" role="radiogroup" aria-labelledby="levelLabel">
+                <button type="button" role="radio" data-level="facil" aria-checked="false">Fácil</button>
+                <button type="button" role="radio" data-level="medio" aria-checked="true">Medio</button>
+                <button type="button" role="radio" data-level="dificil" aria-checked="false">Difícil</button>
+                <button type="button" role="radio" data-level="extremo" aria-checked="false">Extremo</button>
+              </div>
+              <p id="levelBlurb" class="level-blurb" aria-live="polite"></p>
+            </div>
+          </div>
+          <ol id="songList" class="tracks"></ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- APRENDE: las reglas del tema antes de practicar -->
+  <section id="learn" class="screen" hidden aria-labelledby="learnTitle" data-view="class">
+    <header class="learn-head">
+      <p id="learnNum" class="learn-num" aria-hidden="true"></p>
+      <div>
+        <p id="learnStep" class="learn-step"></p>
+        <h2 id="learnTitle" class="learn-title"></h2>
+        <p id="learnBlurb" class="learn-blurb"></p>
+      </div>
+    </header>
+    <!-- la clase: el maestro escribe en el pizarrón, explica, lee los ejemplos y hace un examen sorpresa -->
+    <div class="classroom">
+      <div class="board-wrap">
+        <div id="board" class="board" aria-live="polite"></div>
+        <div class="ledge" aria-hidden="true"><span class="chalk-stick"></span><span class="eraser"></span></div>
+      </div>
+      <div class="maestro">
+        <div id="mBubble" class="bubble left m-bubble" role="status" aria-live="polite" hidden>
+          <p class="bubble-en" lang="en"></p>
+          <p class="bubble-es"></p>
+        </div>
+        <canvas id="maestroCanvas" aria-hidden="true"></canvas>
+        <button type="button" id="voiceToggle" class="btn ghost small-btn voice-toggle">Silenciar voces</button>
+      </div>
+    </div>
+    <div class="class-bar">
+      <p id="classStep" class="class-step"></p>
+      <div class="class-nav">
+        <button type="button" id="classPrev" class="btn ghost">Anterior</button>
+        <button type="button" id="classPause" class="btn ghost" aria-pressed="false">Pausa</button>
+        <button type="button" id="classNext" class="btn ghost">Siguiente</button>
+      </div>
+    </div>
+    <div id="learnRules" class="rules"></div>
+    <div class="learn-actions">
+      <button type="button" id="learnGo" class="btn" data-autofocus>Elegir canción</button>
+      <button type="button" id="learnView" class="btn ghost">Ver todas las reglas</button>
+      <button type="button" id="learnPrev" class="btn ghost">Tema anterior</button>
+      <button type="button" id="learnNext" class="btn ghost">Siguiente tema</button>
+      <button type="button" id="learnBack" class="btn ghost">Volver al programa</button>
+    </div>
+  </section>
+
+  <!-- PRUEBA DE LA BATUTA -->
+  <section id="tune" class="screen" hidden aria-labelledby="tuneTitle">
+    <h2 id="tuneTitle" class="tune-title">Deja la mano quieta frente al pecho</h2>
+    <p id="tuneSub" class="tune-sub">Con el dedo índice estirado. Así aprendo dónde está tu descanso.</p>
+    <div class="tune-target" data-dir="up">Arriba</div>
+    <div class="tune-target" data-dir="right">Derecha</div>
+    <div class="tune-target" data-dir="down">Abajo</div>
+    <div class="tune-target" data-dir="left">Izquierda</div>
+    <!-- la tonadita: cada acierto seguido toca una frase -->
+    <div class="tonadita">
+      <div id="tnStaff" class="tn-staff" aria-hidden="true"></div>
+      <p id="tnCap" class="tn-cap" aria-live="polite"></p>
+    </div>
+    <div id="tuneCamSlot" class="cam-slot big"><div class="rest-bar" aria-hidden="true"><span id="restFill"></span></div></div>
+    <div class="tune-actions">
+      <button type="button" id="tuneDone" class="btn" disabled>Empezar</button>
+      <button type="button" id="tuneRedo" class="btn ghost">Medir el descanso otra vez</button>
+      <button type="button" id="tuneSkip" class="btn ghost">Saltar</button>
+    </div>
+  </section>
+
+  <!-- JUEGO -->
+  <section id="play" class="screen" hidden aria-label="Juego">
+    <div class="hud">
+      <div class="hud-left">
+        <p id="hudSong" class="hud-song"></p>
+        <p id="hudProgress" class="hud-progress"></p>
+      </div>
+      <div class="hud-right">
+        <div class="stat"><span class="stat-label">Puntos</span><span id="hudScore" class="stat-value">0</span></div>
+        <div class="stat"><span class="stat-label">Racha</span><span id="hudCombo" class="stat-value">0</span></div>
+        <div class="stat tuning">
+          <span class="stat-label">Afinación</span>
+          <span class="meter" aria-hidden="true"><span id="hudHarmony" class="meter-fill"></span></span>
+          <span id="hudTries" class="tries" aria-live="polite"></span>
+        </div>
+        <button type="button" id="pauseBtn" class="btn ghost small-btn">Pausa</button>
+      </div>
+    </div>
+
+    <button type="button" class="opt" data-dir="up"><span class="arrow" aria-hidden="true">↑</span><span class="opt-text"></span></button>
+    <button type="button" class="opt" data-dir="right"><span class="opt-text"></span><span class="arrow" aria-hidden="true">→</span></button>
+    <button type="button" class="opt" data-dir="down"><span class="arrow" aria-hidden="true">↓</span><span class="opt-text"></span></button>
+    <button type="button" class="opt" data-dir="left"><span class="arrow" aria-hidden="true">←</span><span class="opt-text"></span></button>
+
+    <div class="score-sheet">
+      <p id="sentence" class="sentence" aria-live="polite"></p>
+      <p id="translation" class="translation"></p>
+      <div id="beats" class="beats" aria-hidden="true"></div>
+    </div>
+
+    <div id="playCamSlot" class="cam-slot corner"></div>
+    <div id="countIn" class="count-in" hidden></div>
+    <div id="feedback" class="feedback" role="status" aria-live="polite" hidden></div>
+
+    <div id="pauseLayer" class="overlay" hidden>
+      <div class="overlay-card">
+        <h2>Pausa</h2>
+        <div class="overlay-actions">
+          <button type="button" id="resumeBtn" class="btn">Continuar</button>
+          <button type="button" id="quitBtn" class="btn ghost">Salir al programa</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="overLayer" class="overlay" hidden>
+      <div class="overlay-card sour">
+        <h2>La orquesta se detuvo</h2>
+        <p id="overText">Se acabaron los fallos que aguanta la orquesta. Repasa tus errores y vuelve a intentarlo.</p>
+        <div class="overlay-actions">
+          <button type="button" id="retryBtn" class="btn">Empezar de nuevo</button>
+          <button type="button" id="overMenuBtn" class="btn ghost">Salir al programa</button>
+        </div>
+        <div id="overReview" class="review compact"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTADOS -->
+  <section id="results" class="screen" hidden aria-labelledby="resTitle">
+    <div class="results-head">
+      <p id="resGrade" class="grade"></p>
+      <div>
+        <h2 id="resTitle" class="res-title"></h2>
+        <p id="resStats" class="res-stats"></p>
+      </div>
+    </div>
+    <h3 id="reviewTitle" class="review-title"></h3>
+    <div id="review" class="review"></div>
+    <div class="results-actions">
+      <button type="button" id="againBtn" class="btn">Otra vez</button>
+      <button type="button" id="nextBtn" class="btn">Siguiente pieza</button>
+      <button type="button" id="menuBtn" class="btn ghost">Volver al programa</button>
+    </div>
+  </section>
+
+  <aside id="cam" class="cam" hidden aria-label="Vista de la cámara">
+    <canvas id="camCanvas" width="320" height="240"></canvas>
+    <p id="camStatus" class="cam-status"></p>
+  </aside>
+
+  <video id="video" playsinline muted></video>
+  <!-- globo de texto de quien habla (la escalerita) y la mente de los músicos (tecla M) -->
+  <div id="bubble" class="bubble" role="status" aria-live="polite" hidden>
+    <p id="bubbleEn" class="bubble-en" lang="en"></p>
+    <p id="bubbleEs" class="bubble-es"></p>
+  </div>
+  <button type="button" id="lectureSkip" class="btn ghost lecture-skip" hidden>Saltar</button>
+  <div id="minds" class="minds" aria-hidden="true" hidden></div>
+  <canvas id="baton" aria-hidden="true"></canvas>
+</body>
+</html>

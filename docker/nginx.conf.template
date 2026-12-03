@@ -1,0 +1,45 @@
+# nginx para Batuta. ${PORT} lo llena la imagen al arrancar (variable de entorno PORT).
+# Las variables de nginx ($uri, etc.) no se tocan: solo se sustituyen las del entorno.
+server {
+    listen ${PORT};
+    listen [::]:${PORT};
+    server_name _;
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Tipos de archivo: los de siempre, más el módulo de MediaPipe (.mjs, debe llegar como JavaScript
+    # para que el navegador lo importe) y los modelos de la mano (.task).
+    include /etc/nginx/mime.types;
+    types {
+        text/javascript mjs;
+        application/octet-stream task;
+    }
+
+    # Comprimir lo que es texto (el audio, los modelos y las fuentes ya vienen comprimidos)
+    gzip on;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_vary on;
+    gzip_types text/css text/javascript application/javascript application/json application/wasm image/svg+xml text/plain text/markdown;
+
+    # El juego (HTML, CSS, JS): el navegador siempre pregunta si cambió, para que una versión
+    # nueva se vea al recargar.
+    location / {
+        try_files $uri $uri/ =404;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
+    }
+
+    # Lo pesado que casi no cambia (muestras, modelos, librerías, voces): una semana en caché.
+    location ~ ^/(samples|models|vendor|voces)/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=604800" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
+    }
+}

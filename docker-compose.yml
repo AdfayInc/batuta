@@ -1,0 +1,15 @@
+# Batuta en el servidor, igual que los demás proyectos: un push a main entra por SSH, hace git pull
+# y levanta esto con `docker compose up -d --build` (.github/workflows/deploy.yml).
+#
+# El https lo da Cloudflare: el túnel (cloudflared) publica el dominio hacia http://127.0.0.1:25520.
+# Por eso el contenedor solo escucha en 127.0.0.1 (nadie entra directo por http).
+#
+# Probarlo en tu compu:  docker compose up -d --build   ->  http://localhost:25520
+services:
+  batuta:
+    build: .
+    image: batuta:actual
+    container_name: batuta
+    ports:
+      - "127.0.0.1:${BATUTA_PUERTO:-25520}:8080"
+    restart: unless-stopped

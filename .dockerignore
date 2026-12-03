@@ -1,0 +1,10 @@
+# Lo que no necesita la imagen (el Dockerfile copia solo lo que usa el navegador)
+.git
+node_modules
+tests
+tools
+README.md
+jugar.sh
+package.json
+voces/*.md
+docker-compose.yml
