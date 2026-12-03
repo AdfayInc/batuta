@@ -318,9 +318,11 @@ export class Orchestra {
   // canAdvance(): si ya contestaste, la pregunta se califica en la siguiente línea de compás
   // en vez de esperar a que acabe su ventana. onEnd(): la pieza terminó.
   // ticks: false quita el metrónomo (para solo escuchar).
-  play(song, totalWindows, { onDownbeat, onBeat, onEnd, canAdvance, ticks: useTicks = true }) {
+  play(song, totalWindows, { onDownbeat, onBeat, onEnd, canAdvance, ticks: useTicks = true, everyone = false }) {
     this.stop();
     this.song = song;
+    // everyone: toca la banda completa aunque en la última partida se hayan ido músicos (solo escuchar)
+    this.everyone = everyone;
     // Instrumentos grabados de esta canción, encima de los sintetizadores, y los sintetizadores
     // propios de la canción (song.synths, ver synths.js).
     const outs = { bus: this.kit.bus, dry: this.kit.comp, vib: this.vibrato, acc: this.accVibrato, pump: this.pump };
@@ -405,7 +407,7 @@ export class Orchestra {
   scheduleBar(time, b, spb, ticks) {
     const s = this.song;
     const I = this.I;
-    this.away = this.silent?.() || null;
+    this.away = (!this.everyone && this.silent?.()) || null;
     // Vida: para el último tercio la canción sube de tono, al empezar una vuelta completa.
     const lift = s.lift ?? 2;
     if (lift && !this.key && this.total > 2 && this.w >= Math.ceil(this.total * 0.62) && b % s.chords.length === 0) {
@@ -519,7 +521,7 @@ export class Orchestra {
   }
 
   finale(time, spb) {
-    const I = gate(this.tuned(), 0, this.silent?.()); // el acorde final lo tocan los que se quedaron
+    const I = gate(this.tuned(), 0, this.everyone ? null : this.silent?.()); // el acorde final lo tocan los que se quedaron
     const ch = this.song.chords[0];
     const v = this.voice();
     I.strings.set({ detune: 0 });
@@ -711,6 +713,7 @@ export class Orchestra {
       onBeat,
       onEnd,
       ticks: false,
+      everyone: true,
     });
   }
 

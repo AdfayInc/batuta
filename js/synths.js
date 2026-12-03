@@ -37,6 +37,171 @@ function envelope(param, t, dur, pts, release) {
   return end;
 }
 
+// ---------- efectos ligeros ----------
+// Hacen lo mismo que Tone.Distortion, Tone.PingPongDelay, Tone.Chorus, Tone.LFO y Tone.AutoPanner
+// (mismas curvas, tiempos y mezcla), pero con nodos simples: los de Tone traen señales de control
+// (y un "crossfade" para la mezcla) que el navegador calcula en cada bloque aunque no suene nada, y
+// con todos juntos la compu ya no alcanzaba y el sonido se cortaba.
+const ac = () => Tone.getContext();
+// Detener una fuente sin que truene si ya se había detenido (al desarmar entre canciones).
+const halt = (src) => {
+  try {
+    src.onended = null;
+    src.stop();
+  } catch {}
+  src.disconnect();
+};
+// La mezcla del efecto como la hace Tone (CrossFade, de potencia igual): seco cos, efecto sen.
+const dryWet = (wet) => [Math.cos((wet * Math.PI) / 2), Math.sin((wet * Math.PI) / 2)];
+const gainNode = (v) => {
+  const g = ac().createGain();
+  g.gain.value = v;
+  return g;
+};
+const stereoIn = () => {
+  const g = new Tone.Gain(1);
+  g.input.channelCount = 2;
+  g.input.channelCountMode = 'explicit';
+  return g;
+};
+
+// Saturación (Tone.Distortion): la misma curva de 4096 puntos.
+class LightDrive {
+  constructor(amount, oversample = 'none', wet = 1) {
+    this.input = new Tone.Gain(1);
+    this.output = new Tone.Gain(1);
+    const sh = ac().createWaveShaper();
+    const n = 4096;
+    const k = 100 * amount;
+    const deg = Math.PI / 180;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * 2 - 1;
+      curve[i] = Math.abs(x) < 0.001 ? 0 : ((3 + k) * x * 20 * deg) / (Math.PI + k * Math.abs(x));
+    }
+    sh.curve = curve;
+    sh.oversample = oversample;
+    const [dry, wg] = dryWet(wet);
+    const w = gainNode(wg);
+    this.input.connect(sh);
+    sh.connect(w);
+    w.connect(this.output.input);
+    this.nodes = [sh, w];
+    if (dry > 1e-6) {
+      const d = gainNode(dry);
+      this.input.connect(d);
+      d.connect(this.output.input);
+      this.nodes.push(d);
+    }
+  }
+  dispose() {
+    this.nodes.forEach((n) => n.disconnect());
+    this.input.dispose();
+    this.output.dispose();
+  }
+}
+
+// Eco ping-pong (Tone.PingPongDelay con wet 1): izquierda, derecha con un retraso más, y la
+// realimentación cruzada (la izquierda vuelve a entrar por la derecha y al revés).
+class LightPingPong {
+  constructor(delayTime, feedback) {
+    this.input = stereoIn();
+    this.output = new Tone.Gain(1);
+    const c = ac();
+    const split = c.createChannelSplitter(2);
+    const merge = c.createChannelMerger(2);
+    const delay = () => {
+      const d = c.createDelay(Math.max(1, delayTime));
+      d.delayTime.value = delayTime;
+      return d;
+    };
+    const L = delay();
+    const pre = delay();
+    const R = delay();
+    const fL = gainNode(feedback);
+    const fR = gainNode(feedback);
+    this.input.connect(split);
+    split.connect(L, 0);
+    split.connect(pre, 1);
+    pre.connect(R);
+    L.connect(merge, 0, 0);
+    R.connect(merge, 0, 1);
+    L.connect(fL);
+    fL.connect(R);
+    R.connect(fR);
+    fR.connect(L);
+    merge.connect(this.output.input);
+    this.nodes = [split, merge, L, pre, R, fL, fR];
+  }
+  dispose() {
+    this.nodes.forEach((n) => n.disconnect());
+    this.input.dispose();
+    this.output.dispose();
+  }
+}
+
+// Un LFO senoidal (Tone.LFO): de min a max, empezando a la mitad y subiendo; phase en grados (como
+// Tone: la onda se corre hacia atrás). Mueve un parámetro de Tone (Param) o uno simple (AudioParam).
+class LightLFO {
+  constructor({ frequency = 1, min = 0, max = 1, phase = 0 }, param) {
+    this.osc = ac().createOscillator();
+    if (phase % 360 === 0) this.osc.type = 'sine';
+    else this.osc.setPeriodicWave(phasedWave('sine', phase));
+    this.osc.frequency.value = frequency;
+    this.g = gainNode((max - min) / 2);
+    this.osc.connect(this.g);
+    if (param.input) {
+      param.value = (min + max) / 2;
+      this.g.connect(param.input);
+    } else {
+      param.value = (min + max) / 2;
+      this.g.connect(param);
+    }
+    this.osc.start();
+  }
+  dispose() {
+    halt(this.osc);
+    this.g.disconnect();
+  }
+}
+
+// Chorus (Tone.Chorus, sin realimentación): dos retrasos cortos que ondulan, uno por canal.
+class LightChorus {
+  constructor(o) {
+    const c0 = { frequency: 1.5, delayTime: 3.5, depth: 0.7, spread: 180, wet: 0.5, ...o };
+    this.input = stereoIn();
+    this.output = new Tone.Gain(1);
+    const c = ac();
+    const dt = c0.delayTime / 1000;
+    const dev = dt * c0.depth;
+    const range = { frequency: c0.frequency, min: Math.max(dt - dev, 0), max: dt + dev };
+    const split = c.createChannelSplitter(2);
+    const merge = c.createChannelMerger(2);
+    const dL = c.createDelay(1);
+    const dR = c.createDelay(1);
+    this.lfos = [new LightLFO({ ...range, phase: 90 - c0.spread / 2 }, dL.delayTime), new LightLFO({ ...range, phase: c0.spread / 2 + 90 }, dR.delayTime)];
+    const [dry, wet] = dryWet(c0.wet);
+    const d = gainNode(dry);
+    const w = gainNode(wet);
+    this.input.connect(split);
+    split.connect(dL, 0);
+    split.connect(dR, 1);
+    dL.connect(merge, 0, 0);
+    dR.connect(merge, 0, 1);
+    merge.connect(w);
+    this.input.connect(d);
+    w.connect(this.output.input);
+    d.connect(this.output.input);
+    this.nodes = [split, merge, dL, dR, d, w];
+  }
+  dispose() {
+    this.lfos.forEach((l) => l.dispose());
+    this.nodes.forEach((n) => n.disconnect());
+    this.input.dispose();
+    this.output.dispose();
+  }
+}
+
 // ---------- la voz con autotune ----------
 // Una sierra (las cuerdas vocales) pasa por tres filtros de banda en paralelo (los formantes: la
 // boca). Cada nota canta una sílaba sin palabras ("woh", "yeh", "ah"...): los formantes van de la
@@ -85,27 +250,30 @@ function vowelLevel(f0, vowel, p) {
   return 10 * Math.log10(sum + 1e-12);
 }
 
-// Una voz: sierra -> formantes -> ganancia de la nota.
+// Una voz: sierra -> ganancia de la nota -> formantes.
+// Pesa poco: nodos sencillos (BiquadFilter no trae señales de control que se calculen en cada muestra,
+// como Tone.Filter), la sierra solo corre mientras canta (una por frase: si la nota siguiente llega
+// antes de que se apague, sigue la misma), y la nota abre y cierra ANTES de los filtros, así que con
+// la voz callada los filtros no trabajan. Suena igual que sierra -> formantes -> ganancia: el orden
+// solo cambia el eco de los filtros al soltar la nota, que dura un par de milisegundos.
 class VozCore {
-  constructor(dest, p, det, breath) {
+  constructor(dest, p, breath) {
     this.p = p;
-    this.osc = new Tone.Oscillator({ type: p.wave || 'sawtooth', frequency: 440 });
-    det.connect(this.osc.detune);
-    this.src = new Tone.Gain(1);
-    this.osc.connect(this.src);
-    if (breath) breath.connect(this.src);
-    this.amp = new Tone.Gain(0).connect(dest);
+    this.osc = null;
+    this.stopAt = -1;
+    this.det = 0;
+    this.amp = new Tone.Gain(0);
+    if (breath) breath.connect(this.amp);
     const sh = p.shift || 1;
     this.F = p.q.map((Q, i) => {
-      const f = new Tone.Filter({ type: 'bandpass', frequency: VOWELS.o[0][i] * sh, Q });
+      const f = new Tone.BiquadFilter({ type: 'bandpass', frequency: VOWELS.o[0][i] * sh, Q });
       const g = new Tone.Gain(VOWELS.o[1][i]);
-      this.src.chain(f, g, this.amp);
+      this.amp.chain(f, g, dest);
       return { f, g };
     });
-    this.body = new Tone.Filter({ type: 'lowpass', frequency: 900 * sh, Q: 0.707 });
+    this.body = new Tone.BiquadFilter({ type: 'lowpass', frequency: 900 * sh, Q: 0.707 });
     this.bodyG = new Tone.Gain(p.body);
-    this.src.chain(this.body, this.bodyG, this.amp);
-    this.osc.start();
+    this.amp.chain(this.body, this.bodyG, dest);
     this.until = -1;
     this.last = 0;
     this.vowel = 'o';
@@ -140,10 +308,36 @@ class VozCore {
     });
   }
 
+  // La sierra de esta frase: la que sigue sonando en t, o una nueva que arranca en t.
+  source(t) {
+    if (this.osc && t < this.stopAt) return this.osc;
+    const o = ac().createOscillator();
+    o.type = this.p.wave || 'sawtooth';
+    o.detune.value = this.det;
+    o.connect(this.amp.input);
+    o.start(t);
+    o.onended = () => {
+      o.disconnect();
+      if (this.osc === o) this.osc = null;
+    };
+    this.osc = o;
+    return o;
+  }
+
+  setDetune(v, t) {
+    this.det = v;
+    if (!this.osc) return;
+    if (t == null) {
+      this.osc.detune.cancelScheduledValues(0);
+      this.osc.detune.value = v;
+    } else this.osc.detune.setValueAtTime(v, t);
+  }
+
   play(note, dur, t, vel, [cons, vowel]) {
     const p = this.p;
     const f0 = hz(note);
-    const fr = this.osc.frequency;
+    const osc = this.source(t);
+    const fr = osc.frequency;
     const legato = this.last > 0 && t - this.until < (p.legato ?? 0.16);
     fr.cancelAndHoldAtTime(t);
     if (legato && p.glide) {
@@ -173,12 +367,15 @@ class VozCore {
     const v = vel * comp;
     const e = p.env;
     this.until = envelope(this.amp.gain, t, dur, [[t + e.a, v], [t + e.a + e.d, v * e.s]], e.r);
+    this.stopAt = this.until + e.r + 0.05;
+    osc.stop(this.stopAt);
     this.last = f0;
     this.vowel = vowel;
   }
 
   dispose() {
-    for (const n of [this.osc, this.src, this.amp, this.body, this.bodyG, ...this.F.flatMap(({ f, g }) => [f, g])]) n.dispose();
+    if (this.osc) halt(this.osc);
+    for (const n of [this.amp, this.body, this.bodyG, ...this.F.flatMap(({ f, g }) => [f, g])]) n.dispose();
   }
 }
 
@@ -190,30 +387,32 @@ class Voz {
     this.vol = new Tone.Volume(p.vol || 0).connect(out);
     this.volume = this.vol.volume;
     // presencia (2.8 kHz): que la voz corte encima de la base
-    this.presence = new Tone.Filter({ type: 'peaking', frequency: 2800, Q: 0.8, gain: p.presence ?? 4 }).connect(this.vol);
-    this.hp = new Tone.Filter({ type: 'highpass', frequency: p.hp || 160, Q: 0.7 }).connect(this.presence);
+    this.presence = new Tone.BiquadFilter({ type: 'peaking', frequency: 2800, Q: 0.8, gain: p.presence ?? 4 }).connect(this.vol);
+    this.hp = new Tone.BiquadFilter({ type: 'highpass', frequency: p.hp || 160, Q: 0.7 }).connect(this.presence);
     // un poco de saturación: el zumbido "robótico" de la voz procesada
-    this.drive = new Tone.Distortion({ distortion: p.drive ?? 0.12, oversample: '2x', wet: 0.6 }).connect(this.hp);
-    this.mix = new Tone.Gain(1).connect(this.drive);
+    this.drive = new LightDrive(p.drive ?? 0.12, '2x', 0.6);
+    this.drive.output.connect(this.hp);
+    this.mix = new Tone.Gain(1).connect(this.drive.input);
     // eco en corchea con puntillo (el de las voces de reggaetón), oscurecido
     this.send = new Tone.Gain(p.echo ?? 0.2);
-    this.delay = new Tone.PingPongDelay({ delayTime: spb * (p.echoBeats ?? 0.75), feedback: p.echoFb ?? 0.3, wet: 1 });
-    this.delayLp = new Tone.Filter({ type: 'lowpass', frequency: 3800 }).connect(this.vol);
+    this.delay = new LightPingPong(spb * (p.echoBeats ?? 0.75), p.echoFb ?? 0.3);
+    this.delayLp = new Tone.BiquadFilter({ type: 'lowpass', frequency: 3800, Q: 1 }).connect(this.vol);
     this.hp.connect(this.send);
-    this.send.chain(this.delay, this.delayLp);
-    this.det = new Tone.Signal(0, 'cents');
-    this.detune = this.det;
+    this.send.connect(this.delay.input);
+    this.delay.output.connect(this.delayLp);
     // aire: un poco de ruido agudo que también pasa por los formantes
     this.noise = new Tone.Noise('pink').start();
-    this.breathHp = new Tone.Filter({ type: 'highpass', frequency: 1800 });
+    this.breathHp = new Tone.BiquadFilter({ type: 'highpass', frequency: 1800, Q: 1 });
     this.breath = new Tone.Gain(p.breath ?? 0.03);
     this.noise.chain(this.breathHp, this.breath);
-    this.voices = Array.from({ length: p.poly || 1 }, () => new VozCore(this.mix, p, this.det, this.breath));
+    this.voices = Array.from({ length: p.poly || 1 }, () => new VozCore(this.mix, p, this.breath));
+    // desafinar (cents) todas las voces a la vez: en un tiempo, o ya
+    this.detune = { setValueAtTime: (v, t) => this.voices.forEach((vc) => vc.setDetune(v, t)) };
     this.k = 0;
   }
 
   set(o) {
-    if (o && 'detune' in o) this.det.value = o.detune;
+    if (o && 'detune' in o) this.voices.forEach((vc) => vc.setDetune(o.detune));
   }
 
   // La sílaba que toca: la siguiente del patrón del preset; las notas largas, vocal abierta.
@@ -247,7 +446,7 @@ class Voz {
 
   dispose() {
     this.voices.forEach((v) => v.dispose());
-    for (const n of [this.vol, this.presence, this.hp, this.drive, this.mix, this.send, this.delay, this.delayLp, this.det, this.noise, this.breathHp, this.breath]) n.dispose();
+    for (const n of [this.vol, this.presence, this.hp, this.drive, this.mix, this.send, this.delay, this.delayLp, this.noise, this.breathHp, this.breath]) n.dispose();
   }
 }
 
@@ -260,31 +459,56 @@ class Sub808 {
     this.p = p;
     this.vol = new Tone.Volume(p.vol || 0).connect(outs[p.out] || outs.dry);
     this.volume = this.vol.volume;
-    this.osc = new Tone.Oscillator({ type: 'sine', frequency: 55 });
-    this.det = new Tone.Signal(0, 'cents');
-    this.det.connect(this.osc.detune);
-    this.detune = this.det;
+    // el seno solo corre mientras suena (como la voz: uno por frase)
+    this.osc = null;
+    this.stopAt = -1;
+    this.det = 0;
+    this.detune = { setValueAtTime: (v, t) => this.setDetune(v, t) };
     this.amp = new Tone.Gain(0);
-    this.osc.connect(this.amp);
     this.amp.connect(this.vol);
-    this.drive = new Tone.Distortion({ distortion: p.drive ?? 0.6, oversample: '2x' });
-    this.lp = new Tone.Filter({ type: 'lowpass', frequency: p.lp ?? 1200, Q: 0.7 });
+    this.drive = new LightDrive(p.drive ?? 0.6, '2x');
+    this.lp = new Tone.BiquadFilter({ type: 'lowpass', frequency: p.lp ?? 1200, Q: 0.7 });
     this.dirt = new Tone.Gain(p.dirt ?? 0.4);
-    this.amp.chain(this.drive, this.lp, this.dirt, this.vol);
-    this.osc.start();
+    this.amp.connect(this.drive.input);
+    this.drive.output.chain(this.lp, this.dirt, this.vol);
     this.until = -1;
     this.last = 0;
   }
 
+  source(t) {
+    if (this.osc && t < this.stopAt) return this.osc;
+    const o = ac().createOscillator();
+    o.type = 'sine';
+    o.detune.value = this.det;
+    o.connect(this.amp.input);
+    o.start(t);
+    o.onended = () => {
+      o.disconnect();
+      if (this.osc === o) this.osc = null;
+    };
+    this.osc = o;
+    return o;
+  }
+
+  setDetune(v, t) {
+    this.det = v;
+    if (!this.osc) return;
+    if (t == null) {
+      this.osc.detune.cancelScheduledValues(0);
+      this.osc.detune.value = v;
+    } else this.osc.detune.setValueAtTime(v, t);
+  }
+
   set(o) {
-    if (o && 'detune' in o) this.det.value = o.detune;
+    if (o && 'detune' in o) this.setDetune(o.detune);
   }
 
   triggerAttackRelease(note, dur, time, vel = 0.9) {
     const p = this.p;
     const f0 = hz(Array.isArray(note) ? note[0] : note);
     const t = time;
-    const fr = this.osc.frequency;
+    const osc = this.source(t);
+    const fr = osc.frequency;
     const legato = this.last > 0 && t <= this.until + 0.004;
     fr.cancelAndHoldAtTime(t);
     if (legato) {
@@ -297,11 +521,14 @@ class Sub808 {
     const e = p.env;
     const pts = legato ? [[t + 0.03, vel * e.s]] : [[t + e.a, vel], [t + e.a + e.d, vel * e.s]];
     this.until = envelope(this.amp.gain, t, Number(dur) || 0.2, pts, e.r);
+    this.stopAt = this.until + e.r + 0.05;
+    osc.stop(this.stopAt);
     this.last = f0;
   }
 
   dispose() {
-    for (const n of [this.vol, this.osc, this.det, this.amp, this.drive, this.lp, this.dirt]) n.dispose();
+    if (this.osc) halt(this.osc);
+    for (const n of [this.vol, this.amp, this.drive, this.lp, this.dirt]) n.dispose();
   }
 }
 
@@ -313,11 +540,17 @@ class Riser {
     this.p = p;
     this.vol = new Tone.Volume(p.vol || 0).connect(outs[p.out] || outs.bus);
     this.volume = this.vol.volume;
-    this.noise = new Tone.Noise('white').start();
-    this.bp = new Tone.Filter({ type: 'bandpass', frequency: p.from, Q: p.Q ?? 1.8 });
+    // ruido -> volumen -> filtro que sube -> paneo que va y viene (Tone.AutoPanner: LFO de -0.6 a 0.6)
+    // El ruido solo corre durante el barrido.
     this.amp = new Tone.Gain(0);
-    this.pan = new Tone.AutoPanner({ frequency: p.panHz ?? 0.5, depth: 0.6 }).start();
-    this.noise.chain(this.bp, this.amp, this.pan, this.vol);
+    this.bp = new Tone.BiquadFilter({ type: 'bandpass', frequency: p.from, Q: p.Q ?? 1.8 });
+    this.pan = ac().createStereoPanner();
+    this.pan.channelCount = 1;
+    this.pan.channelCountMode = 'explicit';
+    this.panLfo = new LightLFO({ frequency: p.panHz ?? 0.5, min: -0.6, max: 0.6 }, this.pan.pan);
+    this.amp.connect(this.bp);
+    this.bp.connect(this.pan);
+    Tone.connect(this.pan, this.vol);
     this.detune = { setValueAtTime() {} };
   }
 
@@ -328,6 +561,13 @@ class Riser {
     const p = this.p;
     const t = time;
     const len = Math.max(0.3, Number(dur) || 1);
+    const src = ac().createBufferSource();
+    src.buffer = whiteNoise();
+    src.loop = true;
+    src.connect(this.amp.input);
+    src.start(t, Math.random() * 1.9);
+    src.stop(t + len + 0.05);
+    src.onended = () => src.disconnect();
     const f = this.bp.frequency;
     f.cancelAndHoldAtTime(t);
     f.setValueAtTime(p.from, t);
@@ -342,63 +582,280 @@ class Riser {
   }
 
   dispose() {
-    for (const n of [this.vol, this.noise, this.bp, this.amp, this.pan]) n.dispose();
+    this.panLfo.dispose();
+    this.pan.disconnect();
+    for (const n of [this.vol, this.bp, this.amp]) n.dispose();
+  }
+}
+
+// Ruido blanco (como el de Tone.Noise), 2 s que se repiten; uno para todos.
+let WHITE = null;
+function whiteNoise() {
+  if (WHITE && WHITE.ctx === ac()) return WHITE.buf;
+  const c = ac();
+  const buf = c.createBuffer(1, Math.round(c.sampleRate * 2), c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  WHITE = { ctx: c, buf };
+  return buf;
+}
+
+// ---------- supersierras ligeras ----------
+// Suenan como Tone.Synth / Tone.MonoSynth con oscilador "fat" (FatOscillator: varias sierras
+// desafinadas de -spread/2 a +spread/2, cada una con la fase corrida y a -6 - 1.1·count dB), y sus
+// envolventes hacen exactamente lo mismo que Tone.Envelope (mismas rampas, sobre la ganancia). Pero
+// pesan mucho menos: Tone.Oscillator trae señales de afinación que el navegador calcula en cada
+// muestra y por cada sierra; aquí los osciladores son nodos simples con la nota fija.
+
+// Las formas de onda con la fase corrida, como las arma Tone.Oscillator (2048 armónicos).
+const WAVES = new Map();
+function phasedWave(type, deg) {
+  const key = `${type}:${deg}`;
+  if (WAVES.has(key)) return WAVES.get(key);
+  const n = 2048;
+  const re = new Float32Array(n);
+  const im = new Float32Array(n);
+  const ph = (deg * Math.PI) / 180;
+  for (let r = 1; r < n; r++) {
+    const s = 2 / (r * Math.PI);
+    let a = 0;
+    if (type === 'sine') a = r <= 1 ? 1 : 0;
+    else if (type === 'square') a = r & 1 ? 2 * s : 0;
+    else if (type === 'sawtooth') a = s * (r & 1 ? 1 : -1);
+    else if (type === 'triangle') a = r & 1 ? s * s * 2 * (((r - 1) >> 1) & 1 ? -1 : 1) : 0;
+    re[r] = -a * Math.sin(ph * r);
+    im[r] = a * Math.cos(ph * r);
+  }
+  const w = Tone.getContext().createPeriodicWave(re, im);
+  WAVES.set(key, w);
+  return w;
+}
+
+// El oscilador del preset: { type: 'fatsawtooth', count, spread } o { type: 'sine' | 'triangle' | ... }.
+function oscSpec(osc = {}, fallback) {
+  const t = osc.type || fallback;
+  const fat = /^fat/.test(t);
+  const n = fat ? osc.count ?? 3 : 1;
+  const spread = fat ? osc.spread ?? 20 : 0;
+  return {
+    type: fat ? t.slice(3) : t,
+    n,
+    offs: Array.from({ length: n }, (_, i) => (n > 1 ? -spread / 2 + (spread / (n - 1)) * i : 0)),
+    level: fat ? Tone.dbToGain(-6 - 1.1 * n) : 1,
+  };
+}
+
+function makeOscs(spec, freq, det, dest) {
+  const ctx = Tone.getContext();
+  return spec.offs.map((off, i) => {
+    const o = ctx.createOscillator();
+    const deg = (i / spec.n) * 360;
+    if (deg === 0) o.type = spec.type;
+    else o.setPeriodicWave(phasedWave(spec.type, deg));
+    o.frequency.value = freq;
+    o.detune.value = off + det;
+    o.connect(dest);
+    return o;
+  });
+}
+
+// Lo mismo que Tone.Envelope.triggerAttack / triggerRelease (curvas lineal, exponencial, exponencial).
+function envAttack(g, t, vel, e) {
+  let a = e.attack;
+  const cur = g.getValueAtTime(t);
+  if (cur > 0) a = (1 - cur) / (1 / a);
+  if (a < Tone.getContext().sampleTime) {
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(vel, t);
+  } else g.linearRampTo(vel, a, t);
+  if (e.decay && e.sustain < 1) g.exponentialApproachValueAtTime(vel * e.sustain, t + a, e.decay);
+}
+function envRelease(g, t, e) {
+  if (g.getValueAtTime(t) > 0) {
+    if (e.release < Tone.getContext().sampleTime) g.setValueAtTime(0, t);
+    else g.targetRampTo(0, e.release, t);
+  }
+}
+
+// Polifónico (como Tone.PolySynth(Tone.Synth)): cada nota arma sus sierras y se borran al terminar.
+class LightPoly {
+  constructor(o, out) {
+    this.spec = oscSpec(o.oscillator, 'triangle');
+    this.env = { attack: 0.005, decay: 0.1, sustain: 0.3, release: 1, ...o.envelope };
+    this.out = out;
+    this.det = 0;
+    this.live = new Set();
+  }
+
+  play(note, dur, t, vel) {
+    const e = this.env;
+    const amp = new Tone.Gain(0).connect(this.out);
+    const lvl = ac().createGain();
+    lvl.gain.value = this.spec.level;
+    lvl.connect(amp.input);
+    const oscs = makeOscs(this.spec, hz(note), this.det, lvl);
+    envAttack(amp.gain, t, vel, e);
+    envRelease(amp.gain, t + dur, e);
+    let end = t + dur + e.release;
+    if (e.sustain === 0) end = Math.min(end, t + e.attack + e.decay);
+    const voice = { oscs, amp };
+    this.live.add(voice);
+    oscs.forEach((o) => {
+      o.start(t);
+      o.stop(end);
+    });
+    oscs[0].onended = () => {
+      this.live.delete(voice);
+      oscs.forEach((o) => o.disconnect());
+      lvl.disconnect();
+      amp.dispose();
+    };
+  }
+
+  setDetune(v) {
+    this.det = v;
+    for (const { oscs } of this.live) oscs.forEach((o, i) => (o.detune.value = this.spec.offs[i] + v));
+  }
+
+  dispose() {
+    for (const { oscs, amp } of this.live) {
+      oscs.forEach(halt);
+      amp.dispose();
+    }
+    this.live.clear();
+  }
+}
+
+// Monofónico (como Tone.MonoSynth): sierras que siempre corren, la ganancia de la nota, y el filtro
+// con su envolvente de frecuencia (la misma de MonoSynth). La ganancia va antes del filtro: callado,
+// el filtro no trabaja.
+class LightMono {
+  constructor(o, out) {
+    this.spec = oscSpec(o.oscillator, 'sawtooth');
+    this.env = { attack: 0.005, decay: 0.1, sustain: 0.9, release: 1, ...o.envelope };
+    this.amp = new Tone.Gain(0);
+    this.lvl = ac().createGain();
+    this.lvl.gain.value = this.spec.level;
+    this.lvl.connect(this.amp.input);
+    this.filter = new Tone.Filter({ Q: 1, type: 'lowpass', rolloff: -12, ...o.filter });
+    this.fenv = new Tone.FrequencyEnvelope({ attack: 0.6, baseFrequency: 200, decay: 0.2, exponent: 2, octaves: 3, release: 2, sustain: 0.5, ...o.filterEnvelope });
+    this.fenv.connect(this.filter.frequency);
+    this.amp.chain(this.filter, out);
+    // las sierras solo corren mientras suena (una tanda por frase, como Tone.MonoSynth)
+    this.oscs = null;
+    this.stopAt = -1;
+    this.det = 0;
+  }
+
+  source(t) {
+    if (this.oscs && t < this.stopAt) return this.oscs;
+    const oscs = makeOscs(this.spec, 440, this.det, this.lvl);
+    oscs.forEach((x) => x.start(t));
+    oscs[0].onended = () => {
+      oscs.forEach((x) => x.disconnect());
+      if (this.oscs === oscs) this.oscs = null;
+    };
+    this.oscs = oscs;
+    return oscs;
+  }
+
+  play(note, dur, t, vel) {
+    const e = this.env;
+    const f = hz(note);
+    const oscs = this.source(t);
+    oscs.forEach((x) => x.frequency.setValueAtTime(f, t));
+    envAttack(this.amp.gain, t, vel, e);
+    this.fenv.triggerAttack(t);
+    envRelease(this.amp.gain, t + dur, e);
+    this.fenv.triggerRelease(t + dur);
+    let end = t + dur + e.release;
+    if (e.sustain === 0) end = Math.min(end, t + e.attack + e.decay);
+    this.stopAt = end + 0.05;
+    oscs.forEach((x) => x.stop(this.stopAt));
+  }
+
+  setDetune(v, t) {
+    this.det = v;
+    if (!this.oscs) return;
+    this.oscs.forEach((x, i) => {
+      if (t == null) {
+        x.detune.cancelScheduledValues(0);
+        x.detune.value = this.spec.offs[i] + v;
+      } else x.detune.setValueAtTime(this.spec.offs[i] + v, t);
+    });
+  }
+
+  dispose() {
+    if (this.oscs) this.oscs.forEach(halt);
+    this.lvl.disconnect();
+    for (const n of [this.amp, this.filter, this.fenv]) n.dispose();
   }
 }
 
 // ---------- sintetizadores con efectos (supersierras, colchón, marimba) ----------
-// Un Tone.PolySynth (o MonoSynth) y su cadena: filtro (con LFO), chorus, eco y salida.
+// Las supersierras ligeras (o un Tone.PolySynth de FMSynth, la marimba) y su cadena: filtro (con
+// LFO), chorus, eco y salida.
 class Rack {
   constructor(outs, p, spb) {
     this.p = p;
     this.vol = new Tone.Volume(p.vol || 0).connect(outs[p.out] || outs.bus);
     this.volume = this.vol.volume;
-    const chain = [];
+    this.in = new Tone.Gain(1);
+    let tail = this.in;
     if (p.filter) {
-      this.filter = new Tone.Filter({ rolloff: -12, Q: 0.7, ...p.filter });
-      chain.push(this.filter);
-      if (p.lfo) this.lfo = new Tone.LFO(p.lfo).connect(this.filter.frequency).start();
+      this.filter = new Tone.BiquadFilter({ Q: 0.7, ...p.filter });
+      tail.connect(this.filter);
+      tail = this.filter;
+      if (p.lfo) this.lfo = new LightLFO(p.lfo, this.filter.frequency);
     }
     if (p.chorus) {
-      this.chorus = new Tone.Chorus(p.chorus).start();
-      chain.push(this.chorus);
+      this.chorus = new LightChorus(p.chorus);
+      tail.connect(this.chorus.input);
+      tail = this.chorus.output;
     }
-    chain.push(this.vol);
-    this.in = new Tone.Gain(1);
-    this.in.chain(...chain);
+    tail.connect(this.vol);
     if (p.echo) {
       this.send = new Tone.Gain(p.echo);
-      this.delay = new Tone.PingPongDelay({ delayTime: spb * (p.echoBeats ?? 0.75), feedback: p.echoFb ?? 0.25, wet: 1 });
-      this.delayLp = new Tone.Filter({ type: 'lowpass', frequency: 3500 }).connect(this.vol);
+      this.delay = new LightPingPong(spb * (p.echoBeats ?? 0.75), p.echoFb ?? 0.25);
+      this.delayLp = new Tone.BiquadFilter({ type: 'lowpass', frequency: 3500, Q: 1 }).connect(this.vol);
       this.in.connect(this.send);
-      this.send.chain(this.delay, this.delayLp);
+      this.send.connect(this.delay.input);
+      this.delay.output.connect(this.delayLp);
     }
     // capas: [opciones, semitonos, dB]; la primera es la principal
+    const fm = p.voice === 'FMSynth';
     this.layers = p.layers.map(([o, semis = 0, db = 0]) => {
-      const s = p.mono ? new Tone[p.voice || 'MonoSynth'](o) : new Tone.PolySynth(Tone[p.voice || 'Synth'], o);
-      s.volume.value = db;
-      s.connect(this.in);
-      return { s, semis };
+      const out = new Tone.Gain(Tone.dbToGain(db)).connect(this.in);
+      if (fm) {
+        const s = new Tone.PolySynth(Tone.FMSynth, o).connect(out);
+        return { s, out, semis, play: (n, d, t, v) => s.triggerAttackRelease(n, d, t, v), setDetune: (v) => s.set({ detune: v }), dispose: () => s.dispose() };
+      }
+      const l = p.mono ? new LightMono(o, out) : new LightPoly(o, out);
+      return { l, out, semis, play: (n, d, t, v) => l.play(n, d, t, v), setDetune: (v, t) => l.setDetune(v, t), dispose: () => l.dispose() };
     });
-    // desafinar en un tiempo (la melodía de "Neón" cuando fallas): los monofónicos tienen su señal de
-    // detune; los polifónicos, de una vez
-    this.detune = { setValueAtTime: (v, t) => this.layers.forEach(({ s }) => (s.detune ? s.detune.setValueAtTime(v, t) : s.set({ detune: v }))) };
+    // desafinar en un tiempo (la melodía de "Neón" cuando fallas): los monofónicos en ese tiempo;
+    // los polifónicos, de una vez (como hacía Tone.PolySynth)
+    this.detune = { setValueAtTime: (v, t) => this.layers.forEach((L) => L.setDetune(v, p.mono ? t : undefined)) };
   }
 
   set(o) {
-    if (o && 'detune' in o) for (const { s } of this.layers) s.set({ detune: o.detune });
+    if (o && 'detune' in o) for (const L of this.layers) L.setDetune(o.detune);
   }
 
   triggerAttackRelease(notes, dur, time, vel = 0.8) {
     const d = Math.max(0.03, Number(dur) || 0.1);
-    for (const { s, semis } of this.layers) {
-      const ns = semis ? (Array.isArray(notes) ? notes.map((n) => Tone.Frequency(n).transpose(semis).toNote()) : Tone.Frequency(notes).transpose(semis).toNote()) : notes;
-      s.triggerAttackRelease(this.p.mono && Array.isArray(ns) ? ns[0] : ns, d, time, vel);
+    for (const L of this.layers) {
+      const ns = L.semis ? (Array.isArray(notes) ? notes.map((n) => Tone.Frequency(n).transpose(L.semis).toNote()) : Tone.Frequency(notes).transpose(L.semis).toNote()) : notes;
+      if (this.p.mono || L.s) L.play(this.p.mono && Array.isArray(ns) ? ns[0] : ns, d, time, vel);
+      else for (const n of Array.isArray(ns) ? ns : [ns]) L.play(n, d, time, vel);
     }
   }
 
   dispose() {
-    for (const { s } of this.layers) s.dispose();
+    for (const L of this.layers) {
+      L.dispose();
+      L.out.dispose();
+    }
     for (const n of [this.vol, this.filter, this.lfo, this.chorus, this.in, this.send, this.delay, this.delayLp]) n?.dispose();
   }
 }
