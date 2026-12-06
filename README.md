@@ -58,6 +58,7 @@ La imagen pesa unos 100 MB, sobre todo por las muestras de audio, los modelos de
 - Al terminar la canción, o si la orquesta se detiene, la cámara se apaga sola.
 - Sin cámara: flechas o W A S D, o el ratón. Pausa con Esc.
 - `?preguntas=6` en la dirección hace partidas cortas para probar rápido.
+- **Canción sorpresa.** La última pista de la lista es un disco con candado: "Canción sorpresa · Visita Adfay para desbloquearla". Debajo de "Dirigir" está el botón **Visita Adfay** (un enlace a `https://adfay.io/?utm_source=batuta&utm_medium=juego&utm_campaign=visita` que se abre en otra pestaña; también con teclado). El primer clic la desbloquea al momento: queda guardada en el navegador (`localStorage`, clave `batuta.sorpresa`) y se pone en el tocadiscos. Al regresar a Batuta hay celebración: el disco nuevo entra con un destello magenta, salen pixeles de colores, suena un "power-up" de consola y un aviso ofrece escucharla o dirigirla. Se cobra una sola vez: después, el botón solo dice "Visita Adfay" y abre la página, sin volver a anunciar el premio. Si el navegador abre Adfay en la misma pestaña, la celebración sale al volver. Ya desbloqueada se juega como las demás (Dirigir, Solo escuchar, todos los temas y dificultades). Para verla sin visitar: `?sorpresa=1` en la dirección (no guarda nada). Para volver a ponerle el candado, borra `batuta.sorpresa` del almacenamiento del sitio.
 
 ## Dificultad
 
@@ -101,8 +102,9 @@ Cada acierto recupera un poco de afinación. La barra de "Afinación" tiene una 
 | Marcha turca | Sonata de Mozart (piano con orquesta) | 116 | 4.1 s |
 | Pequeña serenata nocturna | Orquesta de Mozart | 104 | 4.6 s |
 | Claro de luna | Piano solo de Beethoven | 63 | 7.6 s |
+| Código magenta (sorpresa) | Electrónica de 8 bits | 120 | 4 s |
 
-Cada canción dura entre dos y tres minutos y medio. Las primeras diez son originales: imitan el estilo de su género, no canciones existentes. Las tres últimas son obras clásicas de dominio público con arreglos propios:
+Cada canción dura entre dos y tres minutos y medio. Las primeras diez y la sorpresa son originales: imitan el estilo de su género, no canciones existentes. Las tres que van antes de la sorpresa son obras clásicas de dominio público con arreglos propios:
 - la Marcha turca (Mozart, Sonata K. 331, Rondo alla turca);
 - el primer movimiento de Eine kleine Nachtmusik (Mozart, K. 525);
 - el primer movimiento de la Sonata "Claro de luna" (Beethoven, op. 27 n.º 2).
@@ -111,11 +113,13 @@ Sus notas se sacaron de ediciones de dominio público (Alte Mozart-Ausgabe, Muto
 
 Suenan con instrumentos grabados (piano, guitarras, violín, chelo, contrabajo, cuerdas en pizzicato, flauta, clarinete, trompeta, trombón, tuba, arpa, acordeón, coro, bongós, congas, güiro, campana, cajas 808 y 909) y con sintetizadores. Los créditos de las muestras están en `samples/CREDITOS.md`.
 
-Dembow y Neón tienen sus propios sintetizadores (`js/synths.js`). En el Dembow canta una voz con autotune hecha con filtros de vocales ("oh", "eh", "ah"), sin letra, que salta de nota en nota sin vibrato; la acompañan un bajo 808 que se desliza entre notas, el rimshot del dembow y una marimba. Neón lleva supersaws que "bombean" con el bombo, cortes de voz con autotune una octava arriba desde la racha 2 y un barrido de ruido antes de cada frase.
+Dembow, Neón y Código magenta tienen sus propios sintetizadores (`js/synths.js`). En el Dembow canta una voz con autotune hecha con filtros de vocales ("oh", "eh", "ah"), sin letra, que salta de nota en nota sin vibrato; la acompañan un bajo 808 que se desliza entre notas, el rimshot del dembow y una marimba. Neón lleva supersaws que "bombean" con el bombo, cortes de voz con autotune una octava arriba desde la racha 2 y un barrido de ruido antes de cada frase.
+
+Código magenta, la canción sorpresa, es chiptune: ondas cuadradas y triangulares como los canales de sonido de una consola vieja (el lead, un bajo que brinca de octava, arpegios en semicorcheas que en el gancho van de tres en tres y un colchón que bombea con el bombo), con la batería 909 grabada encima. Es una vuelta de 16 compases en mi menor: ocho de verso y ocho de gancho. El ritmo del gancho deletrea ADFAY en código Morse (punto = semicorchea, raya = corchea). Con racha, unas campanitas doblan la melodía una octava arriba, y cada remate cierra con un "láser" que cae. Su portada y su antro van en magenta y carbón, los colores de Adfay. Su volumen se igualó con el de Neón midiendo la mezcla en vivo.
 
 Para que no suenen siempre igual:
 - Al final de cada frase de 8 compases hay un remate (redoble de caja o de timbal, repique de bongó), y la siguiente frase entra con platillo si la banda va bien.
-- Con racha, otro instrumento dobla la melodía: las cuerdas en la bachata, los cornos en Tormenta, la flauta en las de Mozart.
+- Con racha, otro instrumento dobla la melodía: las cuerdas en la bachata, los cornos en Tormenta, la flauta en las de Mozart, las campanitas en Código magenta.
 - En el último tercio, la mayoría de las canciones sube un tono. No suben la rebajada ni las clásicas.
 - Amanecer, Paseo y Tormenta ahora llevan piano: un pianista con piano de cola, de perfil y con la tapa abierta. En Claro de luna es el único músico.
 
@@ -126,11 +130,11 @@ En las bailables, los que tocan de pie bailan según el género, como se mueven 
 - cumbia: un pie atrás y el otro, con los hombros en el 2 y el 4 (en la rebajada, más agachados);
 - bachata: de lado, tres pasos y el golpe de cadera;
 - reggaetón: rebote de rodillas y golpes de pecho con el dembow;
-- electrónica: rebote y cabeceo; con la racha máxima, los bailarines brincan con las manos arriba.
+- electrónica (Neón y Código magenta): rebote y cabeceo; con la racha máxima, los bailarines brincan con las manos arriba.
 
 Algunas canciones traen una pareja que baila. En las cumbias van tomados de las dos manos y giran despacio; en la banda, abrazados, giran un cuarto de vuelta por compás; en la bachata se mecen juntos. Cada 16 pulsos ella da una vuelta bajo la mano de él, y no bailan todo el tiempo: descansan una de cada tres frases.
 
-Neón y el Dembow se tocan en un antro. Abajo hay una pista de luces LED; arriba, un truss con luces robóticas que barren la pista. También hay láseres, letreros de neón, una bola de espejos y gente al frente. Todo va con el pulso y con tu racha: sin racha hay pocas luces; con racha entran los láseres; con la racha máxima, la pista late y la gente brinca con las manos arriba. La parte de arriba de la pantalla se queda blanca para que siga iluminando tu cara para la cámara. Los destellos no pasan de uno por pulso (menos de 3 por segundo), y si tu sistema pide menos movimiento, las luces se quedan quietas.
+Neón, el Dembow y Código magenta se tocan en un antro. Abajo hay una pista de luces LED; arriba, un truss con luces robóticas que barren la pista. También hay láseres, letreros de neón, una bola de espejos y gente al frente. Todo va con el pulso y con tu racha: sin racha hay pocas luces; con racha entran los láseres; con la racha máxima, la pista late y la gente brinca con las manos arriba. La parte de arriba de la pantalla se queda blanca para que siga iluminando tu cara para la cámara. Los destellos no pasan de uno por pulso (menos de 3 por segundo), y si tu sistema pide menos movimiento, las luces se quedan quietas.
 
 ## Voces
 
@@ -168,8 +172,9 @@ Se reinicia al desconectar la cámara o apagar la compu.
 - `js/songs.js`: las canciones (acordes, melodía, ritmo, banda e instrumentos).
 - `js/music.js`: la orquesta (Tone.js): capas según la racha, desafinación, sonidos de acierto y error.
 - `js/samples.js`: los instrumentos grabados y su carga.
-- `js/synths.js`: los sintetizadores de Dembow y Neón (voz con autotune, 808, supersaws, barrido).
-- `js/club.js`: el antro de Neón y el Dembow (pista de LED, luces robóticas, láseres, neón, bola de espejos y gente).
+- `js/synths.js`: los sintetizadores de Dembow, Neón y Código magenta (voz con autotune, 808, supersaws, ondas cuadradas de consola, barrido).
+- `js/sorpresa.js`: el desbloqueo de la canción sorpresa con el botón "Visita Adfay" (se guarda y se cobra una sola vez).
+- `js/club.js`: el antro de Neón, el Dembow y Código magenta (pista de LED, luces robóticas, láseres, neón, bola de espejos y gente).
 - `js/band.js`: los músicos en 3D (Three.js), cómo baila cada género, la pareja que baila, su ropa de color según la canción (camisas de colores en las bailables, sacos de color oscuro con moño en las de orquesta), su tono de piel, su humor, lo que hacen mientras esperan, cuando se van y regresan, lo que avientan contra la pantalla, la escalerita, el limpiavidrios y el maestro.
 - `js/clase.js`: la clase del maestro en el pizarrón (pasos, examen sorpresa).
 - `js/voice.js`: las frases de los personajes y quién las dice (grabación de `voces/` o voz sintética).

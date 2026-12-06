@@ -634,6 +634,23 @@ export class Orchestra {
     for (let i = 0; i < 18; i++) f.bell.triggerAttackRelease(i % 2 ? 'E6' : 'D#6', 0.04, t + i * 0.062, i < 14 ? 0.9 : 0.9 * (18 - i) / 4);
   }
 
+  // La canción sorpresa se desbloqueó: un "power-up" de consola. Cuadradas que suben por mi mayor
+  // en fusas y el acorde al final.
+  fanfare() {
+    if (!this.ensureFx()) return;
+    const f = this.fx;
+    if (!f.chip) {
+      f.chip = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: 'square' },
+        envelope: { attack: 0.002, decay: 0.12, sustain: 0.35, release: 0.15 },
+      }).connect(new Tone.Filter(5000, 'lowpass').connect(this.reverb || this.comp));
+      f.chip.volume.value = -25;
+    }
+    const t = Tone.now() + 0.05;
+    ['B4', 'E5', 'G#5', 'B5', 'E6', 'G#6'].forEach((n, i) => f.chip.triggerAttackRelease(n, 0.06, t + i * 0.055, 0.8));
+    f.chip.triggerAttackRelease(['E5', 'G#5', 'B5', 'E6'], 0.45, t + 0.36, 0.7);
+  }
+
   // El gis rasca el pizarrón mientras el maestro escribe (ms = cuánto dura lo que escribe).
   chalk(ms = 600) {
     if (!this.ensureFx()) return;

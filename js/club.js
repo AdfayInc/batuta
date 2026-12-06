@@ -1,4 +1,4 @@
-// El antro: en las canciones de discoteca (Neón y el dembow) la banda toca en una pista con luces.
+// El antro: en las canciones de discoteca (Neón, el dembow y la sorpresa) la banda toca en una pista con luces.
 // Referencias de un antro de verdad: luces robóticas colgadas de un truss que barren la pista,
 // láseres en abanico sobre la gente, pista de LED, letreros de neón, bola de espejos y la gente de
 // enfrente que brinca con las manos arriba en la caída.
@@ -22,6 +22,8 @@ export const CLUB = {
   neon: { palette: ['#00e5ff', '#ff2bd6', '#7c4dff', '#39ff14'], floor: '#120c26', laser: '#39ff14', signs: ['bolt', 'note'] },
   // reggaetón: magenta, violeta, cian y ámbar
   dembow: { palette: ['#ff2fa0', '#9b4dff', '#00d5ff', '#ffb347'], floor: '#1a0b20', laser: '#ff2fa0', signs: ['crown', 'heart'] },
+  // la de 8 bits (la sorpresa de Adfay): magenta, cian, rosa y blanco sobre carbón; letreros de "</>" y ▶
+  codigo: { palette: ['#ff1f6b', '#00d5ff', '#ff7ab0', '#ffffff'], floor: '#1e2226', laser: '#ff1f6b', signs: ['code', 'play'] },
 };
 
 function mat(m) {
@@ -70,6 +72,26 @@ function signPaths(kind) {
       { pts: P([[0.04, -0.34], [0.04, 0.48]]) },
       { pts: P([[0.04, 0.48], [0.22, 0.32], [0.26, 0.12]]) },
     ];
+  // líneas rectas: puntos intermedios en cada tramo para que la curva no se infle entre esquinas
+  const straight = (pts, closed = false, n = 6) => {
+    const out = [];
+    const all = closed ? [...pts, pts[0]] : pts;
+    for (let i = 0; i < all.length - 1; i++) {
+      const [[x0, y0], [x1, y1]] = [all[i], all[i + 1]];
+      for (let j = 0; j < n; j++) out.push([x0 + ((x1 - x0) * j) / n, y0 + ((y1 - y0) * j) / n]);
+    }
+    if (!closed) out.push(all[all.length - 1]);
+    return P(out);
+  };
+  // </> : los picos de código
+  if (kind === 'code')
+    return [
+      { pts: straight([[-0.2, 0.3], [-0.48, 0], [-0.2, -0.3]]) },
+      { pts: straight([[0.2, 0.3], [0.48, 0], [0.2, -0.3]]) },
+      { pts: straight([[0.1, 0.4], [-0.1, -0.4]]) },
+    ];
+  // ▶ : el botón de jugar
+  if (kind === 'play') return [{ pts: straight([[-0.26, 0.4], [0.38, 0], [-0.26, -0.4]], true), closed: true }];
   if (kind === 'crown')
     return [
       { pts: P([[-0.42, -0.25], [-0.42, 0.3], [-0.2, 0.02], [0, 0.42], [0.2, 0.02], [0.42, 0.3], [0.42, -0.25]]) },

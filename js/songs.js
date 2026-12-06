@@ -1562,6 +1562,133 @@ export const SONGS = [
       }
     },
   },
+  // ---------- pista extra: la canción sorpresa (se desbloquea al visitar Adfay; ver sorpresa.js) ----------
+  {
+    // Electrónica de 8 bits, original: el lead de onda cuadrada de las consolas de antes, un bajo que
+    // brinca de octava, arpegios en semicorcheas, un colchón de cuadradas que bombea con el bombo y
+    // la batería 909 encima. Vuelta de 16 compases: ocho de verso y ocho de gancho, en mi menor.
+    // El gancho es un mensaje: su ritmo deletrea ADFAY en código Morse (punto = semicorchea,
+    // raya = corchea, una semicorchea de silencio entre letras): .-  -..  ..-.  .-  -.--
+    id: 'codigo',
+    surprise: true, // con candado hasta que visitas Adfay
+    dress: 'white',
+    // la banda en pantalla: el primero toca la melodía y va al centro; layer = racha a la que entra
+    // (el del keytar lleva el lead y las campanitas; el DJ, bombo, bajo, hats y el ruido que sube;
+    // la baterista, palmas, caja y platillos)
+    band: [
+      { kind: 'keytar', layer: 1, plays: ['saw', 'keys'] },
+      { kind: 'dj', layer: 0, plays: ['kick', 'bass', 'hat', 'ohat', 'guiro'] },
+      { kind: 'keyboard', layer: 0, style: 'pad' },
+      { kind: 'keyboard', layer: 2, style: 'arp', plays: ['arp', 'stab', 'pluck'] },
+      { kind: 'drums', layer: 0, plays: ['clap', 'snare', 'crash'] },
+      { kind: 'dancer', layer: 3 },
+      { kind: 'dancer', layer: 3 },
+    ],
+    gain: 0.5, // dB, medido en vivo contra Neón: la mezcla y cada instrumento quedan a menos de 1 dB de los suyos
+    title: 'Código magenta',
+    genre: 'Electrónica de 8 bits',
+    bpm: 120,
+    windowBars: 2,
+    lead: 'saw',
+    hitVoice: 'stab',
+    voices: { kick: ['k909', -3], clap: ['c909', -1], snare: 's909', hat: ['h909', 2], ohat: ['o909', 2], crash: 'cy909' },
+    // los sintetizadores de 8 bits (synths.js): cuadradas y triangulares, como los canales de una consola
+    synths: { saw: 'chipLead', strings: 'chipPad', stab: 'chipStab', arp: 'chipArp', bass: 'chipBass', keys: 'chipBell', pluck: 'chipBlip', guiro: 'whoosh' },
+    // con racha, unas campanitas doblan la melodía una octava arriba
+    double: { inst: 'keys', oct: 12, vel: 0.5 },
+    chords: [
+      // verso: mi menor, do, re, si; mi menor, do, la menor, si con séptima
+      { pad: ['G3', 'B3', 'E4'], bass: 'E2' },
+      { pad: ['G3', 'C4', 'E4'], bass: 'C2' },
+      { pad: ['F#3', 'A3', 'D4'], bass: 'D2' },
+      { pad: ['F#3', 'B3', 'D#4'], bass: 'B1' },
+      { pad: ['G3', 'B3', 'E4'], bass: 'E2' },
+      { pad: ['G3', 'C4', 'E4'], bass: 'C2' },
+      { pad: ['A3', 'C4', 'E4'], bass: 'A1' },
+      { pad: ['F#3', 'A3', 'B3', 'D#4'], bass: 'B1' },
+      // gancho: do, re, sol, mi menor, dos veces; la segunda cierra en si (suspendido y luego mayor)
+      { pad: ['G3', 'C4', 'E4'], bass: 'C2' },
+      { pad: ['F#3', 'A3', 'D4'], bass: 'D2' },
+      { pad: ['G3', 'B3', 'D4'], bass: 'G1' },
+      { pad: ['G3', 'B3', 'E4'], bass: 'E2' },
+      { pad: ['G3', 'C4', 'E4'], bass: 'C2' },
+      { pad: ['F#3', 'A3', 'D4'], bass: 'D2' },
+      { pad: ['F#3', 'B3', 'E4'], bass: 'B1' },
+      { pad: ['F#3', 'B3', 'D#4'], bass: 'B1' },
+    ],
+    melody: [
+      // verso: el motivo salta a la octava y baja por el acorde
+      [[0, 'E5', 0.75], [0.75, 'B4', 0.25], [1, 'E5', 0.5], [1.5, 'G5', 0.5], [2, 'F#5', 0.5], [2.5, 'E5', 0.5], [3, 'B4', 0.5], [3.5, 'D5', 0.5]],
+      [[0, 'E5', 0.75], [0.75, 'C5', 0.25], [1, 'E5', 0.5], [1.5, 'G5', 0.5], [2, 'A5', 1], [3, 'G5', 0.5], [3.5, 'E5', 0.5]],
+      [[0, 'F#5', 0.75], [0.75, 'D5', 0.25], [1, 'F#5', 0.5], [1.5, 'A5', 0.5], [2, 'B5', 0.5], [2.5, 'A5', 0.5], [3, 'F#5', 0.5], [3.5, 'D5', 0.5]],
+      [[0, 'D#5', 1.5], [1.5, 'F#5', 0.5], [2, 'B5', 1], [3, 'A5', 0.5], [3.5, 'F#5', 0.5]],
+      [[0, 'G5', 0.75], [0.75, 'E5', 0.25], [1, 'B4', 0.5], [1.5, 'E5', 0.5], [2, 'G5', 0.5], [2.5, 'B5', 0.5], [3, 'A5', 0.5], [3.5, 'G5', 0.5]],
+      [[0, 'E5', 0.75], [0.75, 'G5', 0.25], [1, 'C6', 1], [2, 'B5', 0.5], [2.5, 'G5', 0.5], [3, 'E5', 1]],
+      [[0, 'A5', 0.5], [0.5, 'E5', 0.5], [1, 'C5', 0.5], [1.5, 'E5', 0.5], [2, 'A5', 0.75], [2.75, 'B5', 0.25], [3, 'C6', 1]],
+      // remate: baja por el acorde de si y vuelve a subir
+      [[0, 'B5', 0.25], [0.25, 'A5', 0.25], [0.5, 'F#5', 0.25], [0.75, 'D#5', 0.25], [1, 'B4', 0.5], [1.5, 'D#5', 0.5], [2, 'F#5', 0.5], [2.5, 'A5', 0.5], [3, 'B5', 1]],
+      // gancho: A D F (.- -.. ..-.)
+      [[0, 'G5', 0.2], [0.25, 'E5', 0.45], [1, 'C5', 0.45], [1.5, 'E5', 0.2], [1.75, 'G5', 0.2], [2.25, 'C6', 0.2], [2.5, 'C6', 0.2], [2.75, 'B5', 0.45], [3.25, 'G5', 0.2]],
+      // A Y (.- -.--), y la última raya se queda sonando
+      [[0, 'A5', 0.2], [0.25, 'F#5', 0.45], [1, 'D5', 0.45], [1.5, 'F#5', 0.2], [1.75, 'B5', 0.45], [2.25, 'A5', 1.7]],
+      // la respuesta sube hasta el re
+      [[0, 'B5', 0.5], [0.5, 'A5', 0.25], [0.75, 'G5', 0.25], [1, 'D5', 0.5], [1.5, 'G5', 0.5], [2, 'B5', 0.75], [2.75, 'C6', 0.25], [3, 'D6', 1]],
+      [[0, 'B5', 0.5], [0.5, 'G5', 0.5], [1, 'E5', 0.5], [1.5, 'G5', 0.25], [1.75, 'A5', 0.25], [2, 'B5', 1], [3, 'G5', 0.5], [3.5, 'E5', 0.5]],
+      // otra vez ADFAY, una octava más arriba de arranque
+      [[0, 'E6', 0.2], [0.25, 'C6', 0.45], [1, 'G5', 0.45], [1.5, 'C6', 0.2], [1.75, 'E6', 0.2], [2.25, 'E6', 0.2], [2.5, 'E6', 0.2], [2.75, 'D6', 0.45], [3.25, 'C6', 0.2]],
+      [[0, 'D6', 0.2], [0.25, 'A5', 0.45], [1, 'F#5', 0.45], [1.5, 'A5', 0.2], [1.75, 'E6', 0.45], [2.25, 'D6', 1.7]],
+      [[0, 'B5', 0.75], [0.75, 'A5', 0.25], [1, 'B5', 0.5], [1.5, 'E6', 0.75], [2.25, 'B5', 0.25], [2.5, 'A5', 0.5], [3, 'F#5', 0.5], [3.5, 'E5', 0.5]],
+      // remate: arpegio de si arriba y abajo, de regreso al verso
+      [[0, 'D#5', 0.25], [0.25, 'F#5', 0.25], [0.5, 'B5', 0.25], [0.75, 'D#6', 0.25], [1, 'B5', 0.25], [1.25, 'F#5', 0.25], [1.5, 'D#5', 0.25], [1.75, 'B4', 0.25], [2, 'D#5', 0.5], [2.5, 'F#5', 0.5], [3, 'B5', 0.75]],
+    ],
+    groove(o) {
+      const { I, at, ch, spb, L, up } = o;
+      const hook = o.b % 16 >= 8;
+      const fill = isFill(o);
+      // bombo en cada pulso; el colchón y el arpegio bajan con él (sidechain). En el remate se calla en el 4.
+      for (let x = 0; x < (fill ? 3 : 4); x++) {
+        I.kick.triggerAttackRelease('C1', spb * 0.5, at(x), 0.95);
+        o.duck(at(x));
+      }
+      // palmas en el 2 y el 4 desde el principio; con todo, la caja encima. En el remate, redoble.
+      [1, 3].filter((b) => !fill || b < 3).forEach((b) => I.clap.triggerAttackRelease(0.08, at(b), 0.75));
+      if (L >= 3) [1, 3].filter((b) => !fill || b < 2).forEach((b) => I.snare.triggerAttackRelease(0.1, at(b), 0.45));
+      if (fill) roll(o, 'snare', 2, 0.2, 0.8);
+      // el ruido que sube los dos últimos compases de la frase, hasta el platillo de la siguiente
+      if (!o.intro && L >= 1 && o.b % 8 === 6) I.guiro.triggerAttackRelease(spb * 8, at(0), 0.7);
+
+      // bajo de 8 bits: brinca de octava en corcheas; en el gancho galopa (abajo, arriba, arriba)
+      const lo = ch.bass;
+      const hi = up(lo, 12);
+      const bass = hook
+        ? [0, 1, 2, 3].flatMap((x) => [[x, lo, 0.35, 0.9], [x + 0.5, hi, 0.2, 0.7], [x + 0.75, hi, 0.2, 0.6]])
+        : [0, 1, 2, 3].flatMap((x) => [[x, lo, 0.35, 0.9], [x + 0.5, hi, 0.35, 0.7]]);
+      bass.filter(([b]) => !fill || b < 3).forEach(([b, n, d, v]) => I.bass.triggerAttackRelease(n, spb * d, at(b), v));
+      pad(o, 0.4);
+
+      // hats: corcheas con la melodía, abiertos a contratiempo con racha, semicorcheas con todo
+      if (L >= 3) hats(o, 0.25, 0.32, 0.18);
+      else if (L >= 1) hats(o, 0.5, 0.3, 0.2);
+      if (L >= 2) for (let x = 0; x < 4; x++) I.ohat.triggerAttackRelease(spb * 0.3, at(x + 0.5), 0.5);
+
+      if (L >= 2) {
+        // arpegio de consola en semicorcheas: en el verso sube de escalón en escalón; en el gancho
+        // va de tres en tres, tres contra cuatro
+        const tri = ch.pad.slice(-3);
+        const tones = [...tri, ...tri.map((n) => up(n, 12))];
+        const order = hook ? [0, 2, 4, 1, 3, 5, 0, 2, 4, 1, 3, 5, 0, 2, 4, 5] : [0, 1, 2, 3, 1, 2, 3, 4, 2, 3, 4, 5, 3, 4, 5, 4];
+        order.forEach((idx, i) => I.arp.triggerAttackRelease(tones[idx], spb * 0.2, at(i / 4), i % 4 === 0 ? 0.55 : 0.36));
+        // en el verso, dos pegues del acorde a contratiempo
+        if (!hook) [0.75, 2.5].forEach((b) => I.stab.triggerAttackRelease(tri.map((n) => up(n, 12)), spb * 0.3, at(b), 0.4));
+        // remate: un "láser" de consola que cae por el acorde en fusas
+        if (fill) {
+          const top = tri.map((n) => up(n, 24)).reverse();
+          const fall = [0, -12, -24].flatMap((s) => top.map((n) => up(n, s))).slice(0, 8);
+          fall.forEach((n, i) => I.pluck.triggerAttackRelease(n, spb * 0.1, at(3 + i / 8), 0.6 - i * 0.04));
+        }
+      }
+    },
+  },
 ];
 
 export function songById(id) {

@@ -1,5 +1,6 @@
-// Sintetizadores propios de una canción (el reggaetón y la electrónica): voz con autotune,
-// 808 que se desliza, supersierras, marimba, colchón y el "whoosh" que sube antes de cada frase.
+// Sintetizadores propios de una canción (el reggaetón, la electrónica y la de 8 bits): voz con
+// autotune, 808 que se desliza, supersierras, marimba, colchón, ondas cuadradas de consola y el
+// "whoosh" que sube antes de cada frase.
 // Cada canción dice en song.synths qué papel toca cada uno:
 //   synths: { synth: 'vozAuto', keys: 'vozCoro', sub: 'sub808', ... }
 // Los papeles son los mismos que usan los grooves (y los que band.js calla cuando el músico se va),
@@ -977,6 +978,77 @@ export const SYNTHS = {
     echoFb: 0.35,
   },
   whoosh: { kind: 'riser', vol: -11, from: 300, to: 9000, Q: 1.6 },
+  // --- electrónica de 8 bits (la canción sorpresa, "Código magenta") ---
+  // Ondas cuadradas y triangulares sin desafinar, como los canales de sonido de una consola vieja.
+  // Una cuadrada suena unos 9 dB más fuerte que una supersierra con el mismo volumen: por eso los
+  // volúmenes van más abajo que los de Neón.
+  // el lead: cuadrada con una capa una octava arriba, quedita; pasa por el vibrato (tiembla al fallar)
+  chipLead: {
+    kind: 'rack',
+    mono: true,
+    out: 'vib',
+    vol: -20,
+    echo: 0.16,
+    filter: { type: 'lowpass', frequency: 7000 },
+    layers: [
+      [{ oscillator: { type: 'square' }, filter: { type: 'lowpass', rolloff: -12, Q: 0.6 }, envelope: { attack: 0.003, decay: 0.15, sustain: 0.75, release: 0.07 }, filterEnvelope: { attack: 0.003, decay: 0.2, sustain: 0.7, release: 0.1, baseFrequency: 2400, octaves: 1.5 } }],
+      [{ oscillator: { type: 'square' }, filter: { type: 'lowpass', rolloff: -12, Q: 0.5 }, envelope: { attack: 0.003, decay: 0.1, sustain: 0.5, release: 0.06 }, filterEnvelope: { attack: 0.003, decay: 0.15, sustain: 0.5, release: 0.1, baseFrequency: 3000, octaves: 1 } }, 12, -15],
+    ],
+  },
+  // colchón de cuadradas que bombea con el bombo
+  chipPad: {
+    kind: 'rack',
+    out: 'pump',
+    vol: -19.5,
+    filter: { type: 'lowpass', frequency: 2200 },
+    chorus: { frequency: 0.6, delayTime: 3, depth: 0.35, spread: 180, wet: 0.3 },
+    layers: [[{ oscillator: { type: 'fatsquare', count: 3, spread: 16 }, envelope: { attack: 0.04, decay: 0.4, sustain: 0.7, release: 0.5 } }]],
+  },
+  // el pegue del acierto (y los del verso): acorde de cuadradas, corto
+  chipStab: {
+    kind: 'rack',
+    vol: -14,
+    filter: { type: 'lowpass', frequency: 4200 },
+    echo: 0.14,
+    layers: [[{ oscillator: { type: 'fatsquare', count: 2, spread: 12 }, envelope: { attack: 0.003, decay: 0.22, sustain: 0.12, release: 0.25 } }]],
+  },
+  // el arpegio de consola: cuadradas muy cortas, con eco; bombea
+  chipArp: {
+    kind: 'rack',
+    out: 'pump',
+    vol: -12.5,
+    filter: { type: 'lowpass', frequency: 3600 },
+    echo: 0.18,
+    layers: [[{ oscillator: { type: 'square' }, envelope: { attack: 0.002, decay: 0.11, sustain: 0, release: 0.08 } }]],
+  },
+  // el bajo: triangular (el canal grave de las consolas) con una cuadrada filtrada que le da el golpe
+  chipBass: {
+    kind: 'rack',
+    mono: true,
+    vol: -15,
+    layers: [
+      [{ oscillator: { type: 'triangle' }, filter: { type: 'lowpass', rolloff: -12, Q: 0.5 }, envelope: { attack: 0.002, decay: 0.2, sustain: 0.8, release: 0.04 }, filterEnvelope: { attack: 0.002, decay: 0.2, sustain: 1, release: 0.05, baseFrequency: 1500, octaves: 0.5 } }],
+      [{ oscillator: { type: 'square' }, filter: { type: 'lowpass', rolloff: -24, Q: 1.6 }, envelope: { attack: 0.002, decay: 0.12, sustain: 0.35, release: 0.04 }, filterEnvelope: { attack: 0.002, decay: 0.14, sustain: 0.15, release: 0.05, baseFrequency: 180, octaves: 3 } }, 0, -7],
+    ],
+  },
+  // campanitas que doblan la melodía con racha: triangular que se apaga sola y un seno una octava arriba
+  chipBell: {
+    kind: 'rack',
+    vol: -9,
+    echo: 0.2,
+    filter: { type: 'lowpass', frequency: 9000 },
+    layers: [
+      [{ oscillator: { type: 'triangle' }, envelope: { attack: 0.002, decay: 0.45, sustain: 0, release: 0.3 } }],
+      [{ oscillator: { type: 'sine' }, envelope: { attack: 0.002, decay: 0.2, sustain: 0, release: 0.15 } }, 12, -12],
+    ],
+  },
+  // el "láser" del remate: cuadradas cortísimas que caen
+  chipBlip: {
+    kind: 'rack',
+    vol: -17,
+    echo: 0.25,
+    layers: [[{ oscillator: { type: 'square' }, envelope: { attack: 0.001, decay: 0.07, sustain: 0, release: 0.05 } }]],
+  },
 };
 
 const KINDS = { voz: Voz, 808: Sub808, riser: Riser, rack: Rack };

@@ -83,6 +83,7 @@ export const OUTFITS = {
   cumbia: { shirts: ['#13a99a', '#ff7a59', '#ffd23f', '#ffffff'] },
   sonidera: { shirts: ['#72c02c', '#ff4fa3', '#2fa5ea', '#ffd23f'] },
   neon: { shirts: ['#e23dd3', '#2fe0e0', '#7d5bd8', '#ffffff'] },
+  codigo: { shirts: ['#e10052', '#1e2226', '#ffffff', '#ff7ab0'] }, // la sorpresa: magenta y carbón de Adfay
   amanecer: { jacket: '#5a1f2e', tie: '#f5a300' },
   rebajada: { jacket: '#3b2560', tie: '#c9a2ff' },
   paseo: { jacket: '#1f4a3a', tie: '#f5a300' },
@@ -354,7 +355,7 @@ const wave = (b, rate = 1, off = 0) => Math.sin(TAU * (b * rate + off));
 // Los que tocan de pie bailan con la canción (los bailarines y las parejas, más). Para el pulso b,
 // cada estilo da: cadera de lado (dx), rodillas que bajan (dy), giro del torso (tw), ladeo (tl),
 // inclinación al frente (ln) y cuánto se mueve cada pie (fL, fR), en el espacio de la persona.
-export const DANCE = { bachata: 'bachata', cumbia: 'cumbia', rebajada: 'cumbia', sonidera: 'cumbia', malecon: 'banda', dembow: 'reggaeton', neon: 'electro' };
+export const DANCE = { bachata: 'bachata', cumbia: 'cumbia', rebajada: 'cumbia', sonidera: 'cumbia', malecon: 'banda', dembow: 'reggaeton', neon: 'electro', codigo: 'electro' };
 const DN = { dx: 0, dy: 0, tw: 0, tl: 0, ln: 0, hn: 0, fL: V(), fR: V() };
 // golpe que llega en el tiempo t de un ciclo de n pulsos y se apaga en ~1/4 de pulso
 function accent(b, n, t) {

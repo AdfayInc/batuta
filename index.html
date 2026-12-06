@@ -87,6 +87,18 @@
               </button>
               <span id="listenTime" class="listen-time"></span>
             </div>
+            <!-- Visita Adfay: el primer clic desbloquea la canción sorpresa (js/sorpresa.js). Es un enlace
+                 de verdad para que el navegador abra la pestaña sin bloquearla. -->
+            <a id="visitBtn" class="visit-btn" href="https://adfay.io/?utm_source=batuta&amp;utm_medium=juego&amp;utm_campaign=visita" target="_blank" rel="noopener" aria-label="Visita Adfay y desbloquea una canción sorpresa (se abre en otra pestaña)">
+              <span class="visit-icon" aria-hidden="true">
+                <svg class="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.6-1.6"/><path d="M12 14.5v2.5"/></svg>
+                <svg class="i-out" viewBox="0 0 24 24"><path d="M14 5h5v5"/><path d="M19 5l-8.5 8.5"/><path d="M17 13.5V19H5V7h5.5"/></svg>
+              </span>
+              <span class="visit-text">
+                <span class="visit-main">Visita Adfay</span>
+                <span class="visit-sub">y desbloquea una canción sorpresa</span>
+              </span>
+            </a>
           </div>
         </aside>
 
@@ -271,6 +283,22 @@
     <p id="bubbleEs" class="bubble-es"></p>
   </div>
   <button type="button" id="lectureSkip" class="btn ghost lecture-skip" hidden>Saltar</button>
+  <!-- la canción sorpresa se desbloqueó (al volver de Adfay) -->
+  <div id="unlockToast" class="unlock" role="status" aria-live="polite" hidden>
+    <span id="unlockCover" class="unlock-cover" aria-hidden="true"></span>
+    <div class="unlock-body">
+      <p class="unlock-kicker">¡Desbloqueaste la canción sorpresa!</p>
+      <p id="unlockTitle" class="unlock-title"></p>
+      <p id="unlockSub" class="unlock-sub"></p>
+      <div class="unlock-actions">
+        <button type="button" id="unlockListen" class="btn small-btn">Escuchar</button>
+        <button type="button" id="unlockPlay" class="btn ghost small-btn">Dirigir</button>
+      </div>
+    </div>
+    <button type="button" id="unlockClose" class="unlock-close" aria-label="Cerrar el aviso">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
   <div id="minds" class="minds" aria-hidden="true" hidden></div>
   <canvas id="baton" aria-hidden="true"></canvas>
 </body>

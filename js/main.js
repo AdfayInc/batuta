@@ -13,8 +13,10 @@ import { Baton } from './baton.js';
 import { Voices, LINES, spokenText, subtitleText } from './voice.js';
 import { coverSVG } from './covers.js';
 import { TONADITA, TONADITA_KEYS, tonaditaShape } from './tonadita.js';
+import { SORPRESA_SONG, isUnlocked, unlock, playable, pendingCelebration, markShown } from './sorpresa.js';
 
 // ?preguntas=6 en la dirección: partidas cortas para practicar rápido. ?regano=1: siempre sale la escalerita al perder.
+// ?sorpresa=1: la canción sorpresa desbloqueada sin visitar Adfay (no guarda nada).
 const PARAMS = new URLSearchParams(location.search);
 const FORCE_LECTURE = PARAMS.has('regano');
 const SHORT_ROUND = Math.max(0, Math.min(24, Number(new URLSearchParams(location.search).get('preguntas')) || 0));
@@ -478,7 +480,10 @@ function updateCamStatus(now) {
 // ---------- pantallas ----------
 const listen = { on: false, id: 0, timer: null, total: 0 }; // solo escuchar (ver abajo)
 function show(id) {
-  if (id !== 'home') stopListening();
+  if (id !== 'home') {
+    stopListening();
+    hideUnlockToast();
+  }
   $$('.screen').forEach((s) => {
     s.hidden = s.id !== id;
   });
@@ -790,17 +795,38 @@ function songLength(s, live) {
 const songById = (id) => SONGS.find((s) => s.id === id);
 const songNow = () => songById(settings.song) || SONGS[0];
 
+// ---------- la canción sorpresa (js/sorpresa.js) ----------
+// Con candado hasta que das clic en "Visita Adfay". fresh: se acaba de desbloquear (lleva "Nueva").
+const sorpresa = { unlocked: isUnlocked(localStorage, PARAMS), fresh: false };
+const isLocked = (s) => !!s?.surprise && !sorpresa.unlocked;
+const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
+
 function renderSongs() {
   const cur = songNow();
   $('#songList').innerHTML = SONGS.map((s, i) => {
+    if (isLocked(s)) {
+      // el disco misterioso: sin nombre ni duración, con candado en vez del botón de dirigir
+      return `
+    <li class="track locked" aria-current="${s === cur}">
+      <button type="button" class="track-pick" data-pick="${s.id}" aria-label="Canción sorpresa, con candado: visita Adfay para desbloquearla. Ponerla en el tocadiscos"></button>
+      <span class="track-num" aria-hidden="true">${two(i + 1)}</span>
+      <span class="track-cover">${coverSVG('sorpresa')}</span>
+      <span class="track-name"><span class="track-title">Canción sorpresa</span><span class="track-genre">Visita Adfay para desbloquearla</span></span>
+      <span class="track-speed"></span>
+      <span class="track-best"></span>
+      <span class="track-time" aria-hidden="true">?:??</span>
+      <span class="track-lock" aria-hidden="true">${LOCK_SVG}</span>
+    </li>`;
+    }
     const live = forLevel(s, levelNow());
     const grade = best[bestKey(s)]?.grade;
+    const fresh = s.surprise && sorpresa.fresh;
     return `
-    <li class="track" aria-current="${s === cur}">
+    <li class="track" aria-current="${s === cur}" data-song="${s.id}">
       <button type="button" class="track-pick" data-pick="${s.id}" aria-label="Poner ${esc(s.title)} en el tocadiscos"></button>
       <span class="track-num" aria-hidden="true">${two(i + 1)}</span>
       <span class="track-cover">${coverSVG(s.id)}</span>
-      <span class="track-name"><span class="track-title">${esc(s.title)}</span><span class="track-genre">${esc(s.genre)}</span></span>
+      <span class="track-name"><span class="track-title">${esc(s.title)}${fresh ? ' <span class="track-new">Nueva</span>' : ''}</span><span class="track-genre">${esc(s.genre)}</span></span>
       <span class="track-speed">${speedLabel(live)}</span>
       <span class="track-best"${grade ? ' title="Tu mejor calificación en este tema"' : ''}>${grade ? esc(grade) : ''}</span>
       <span class="track-time" title="Duración">${songLength(s, live)}</span>
@@ -809,7 +835,7 @@ function renderSongs() {
   }).join('');
   $$('#songList [data-pick]').forEach((b) => {
     b.addEventListener('click', () => selectSong(b.dataset.pick));
-    b.addEventListener('dblclick', () => chooseSong(songById(b.dataset.pick)));
+    b.addEventListener('dblclick', () => !isLocked(songById(b.dataset.pick)) && chooseSong(songById(b.dataset.pick)));
   });
   $$('#songList .track-play').forEach((b) => b.addEventListener('click', () => chooseSong(songById(b.dataset.song))));
   showNow(false);
@@ -820,10 +846,22 @@ function showNow(animate) {
   const s = songNow();
   const i = SONGS.indexOf(s);
   const live = forLevel(s, levelNow());
-  $('#recordLabel').innerHTML = coverSVG(s.id);
-  $('#nowNum').textContent = `Pista ${i + 1} de ${SONGS.length}`;
-  $('#nowTitle').textContent = s.title;
-  $('#nowMeta').textContent = `${s.genre}. ${speedLabel(live)}: ${secs(live)} s por pregunta, ${songLength(s, live)} en total.`;
+  const locked = isLocked(s);
+  // con candado: el disco misterioso, sin Dirigir ni Solo escuchar (el botón de Adfay queda abajo)
+  $('.turntable').classList.toggle('locked', locked);
+  $('#playBtn').disabled = locked;
+  $('#listenBtn').disabled = locked;
+  if (locked) {
+    $('#recordLabel').innerHTML = coverSVG('sorpresa');
+    $('#nowNum').textContent = 'Pista secreta';
+    $('#nowTitle').textContent = 'Canción sorpresa';
+    $('#nowMeta').textContent = 'Visita Adfay para desbloquearla: se abre en otra pestaña y la canción se queda aquí, lista para tocar.';
+  } else {
+    $('#recordLabel').innerHTML = coverSVG(s.id);
+    $('#nowNum').textContent = `Pista ${i + 1} de ${SONGS.length}`;
+    $('#nowTitle').textContent = s.title;
+    $('#nowMeta').textContent = `${s.genre}. ${speedLabel(live)}: ${secs(live)} s por pregunta, ${songLength(s, live)} en total.`;
+  }
   const play = $('#playBtn');
   play.dataset.song = s.id;
   play.setAttribute('aria-label', `Dirigir ${s.title}, ${s.genre}`);
@@ -841,8 +879,14 @@ function selectSong(id) {
   saveSettings();
   $$('#songList .track').forEach((li) => li.setAttribute('aria-current', String(li.querySelector('[data-pick]').dataset.pick === id)));
   showNow(true);
-  if (listen.on) startListening(songById(id));
+  if (listen.on && !isLocked(songById(id))) startListening(songById(id));
+  else if (listen.on) stopListening();
   else listenUI();
+  // el disco con candado: que se vea el botón de Adfay (en el celular queda arriba de la lista)
+  if (isLocked(songById(id))) {
+    const r = $('#visitBtn').getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) $('#visitBtn').scrollIntoView({ block: 'center', behavior: REDUCED ? 'auto' : 'smooth' });
+  }
 }
 
 $('#playBtn').addEventListener('click', () => chooseSong(songNow()));
@@ -867,6 +911,7 @@ function listenTick() {
   $('#listenTime').textContent = `${clock(t)} / ${clock(listen.total)}`;
 }
 async function startListening(s = songNow()) {
+  if (isLocked(s)) return;
   const id = ++listen.id;
   listen.on = true;
   listenUI();
@@ -921,8 +966,174 @@ $('#listenBtn').addEventListener('click', () => (listen.on ? stopListening() : s
   play.addEventListener('pointerleave', off);
   play.addEventListener('focus', on);
   play.addEventListener('blur', off);
-  rec.addEventListener('animationend', (e) => e.animationName === 'swap' && rec.classList.remove('swap'));
+  rec.addEventListener('animationend', (e) => {
+    if (e.animationName === 'swap') rec.classList.remove('swap');
+    if (e.animationName === 'reveal-ring') rec.classList.remove('reveal');
+  });
 }
+
+// ---------- Visita Adfay: desbloquea la canción sorpresa ----------
+// El botón es un enlace de verdad (target=_blank): la pestaña de Adfay la abre el navegador y aquí no
+// se detiene. El primer clic guarda el desbloqueo y pone la canción en el tocadiscos; la celebración
+// se ve al regresar a Batuta (Adfay se abre al frente). Los clics que siguen solo abren Adfay.
+const visitBtn = $('#visitBtn');
+const unlockFx = { at: -1e9, replay: false, hideTimer: null };
+function renderVisit() {
+  visitBtn.classList.toggle('done', sorpresa.unlocked);
+  visitBtn.setAttribute('aria-label', sorpresa.unlocked ? 'Visita Adfay, los creadores de Batuta (se abre en otra pestaña)' : 'Visita Adfay y desbloquea una canción sorpresa (se abre en otra pestaña)');
+}
+function onVisit(e) {
+  if (e.type === 'auxclick' && e.button !== 1) return; // el clic con la rueda también abre la pestaña
+  if (sorpresa.unlocked) return;
+  const first = unlock(localStorage);
+  sorpresa.unlocked = true;
+  sorpresa.fresh = first;
+  stopListening();
+  settings.song = SORPRESA_SONG;
+  saveSettings();
+  renderSongs();
+  renderVisit();
+  if (first) whenVisible(() => celebrate());
+}
+visitBtn.addEventListener('click', onVisit);
+visitBtn.addEventListener('auxclick', onVisit);
+
+// Corre fn cuando esta pestaña se ve (al dar clic, Adfay se abre al frente y Batuta queda atrás).
+function whenVisible(fn, delay = 300) {
+  setTimeout(() => {
+    if (!document.hidden) return fn();
+    const go = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', go);
+      setTimeout(fn, 250);
+    };
+    document.addEventListener('visibilitychange', go);
+  }, delay);
+}
+
+// La celebración: el disco nuevo entra al tocadiscos con un destello magenta, revientan pixeles de
+// colores, suena un "power-up" de consola y un aviso ofrece escucharla o dirigirla.
+// again: solo lo que se mueve (si la pestaña se fue al fondo justo cuando empezaba).
+function celebrate(again = false) {
+  const s = songById(SORPRESA_SONG);
+  if (!s || document.body.dataset.screen !== 'home') return;
+  unlockFx.at = performance.now();
+  showNow(true);
+  const rec = $('#record');
+  rec.classList.remove('reveal');
+  void rec.offsetWidth;
+  rec.classList.add('reveal');
+  // la pista nueva de la lista se ilumina (una vez: al redibujar la lista ya no parpadea)
+  const row = $(`#songList .track[data-song="${SORPRESA_SONG}"]`);
+  if (row && !REDUCED) row.animate([{ backgroundColor: 'rgba(225, 0, 82, 0.3)' }, { backgroundColor: 'rgba(225, 0, 82, 0)' }], { duration: 1400, iterations: 2, easing: 'ease-out' });
+  burst();
+  playFanfare();
+  // ya se vio (1.5 s a la vista); si la página se fue antes, se celebra al volver
+  setTimeout(() => !document.hidden && markShown(localStorage), 1500);
+  if (again) return;
+  showUnlockToast(s);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    clearTimeout(unlockFx.hideTimer);
+    if (performance.now() - unlockFx.at < 1500) unlockFx.replay = true;
+    return;
+  }
+  if (unlockFx.replay) {
+    unlockFx.replay = false;
+    setTimeout(() => celebrate(true), 250);
+  }
+  if (!$('#unlockToast').hidden) armToastTimer();
+});
+
+// Pixeles magenta, rosas, carbón y blancos que salen del centro del disco y caen.
+function burst() {
+  if (REDUCED) return;
+  const r = $('#recordLabel').getBoundingClientRect();
+  const seen = r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+  const ox = seen ? r.left + r.width / 2 : innerWidth / 2;
+  const oy = seen ? r.top + r.height / 2 : innerHeight * 0.35;
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  box.setAttribute('aria-hidden', 'true');
+  const kinds = ['m', 'm', 'p', 'c', 'w'];
+  const n = innerWidth < 600 ? 56 : 90;
+  for (let i = 0; i < n; i++) {
+    const b = document.createElement('span');
+    const size = 6 + 3 * Math.floor(Math.random() * 3);
+    b.className = `bit ${kinds[i % kinds.length]}`;
+    b.style.cssText = `left:${ox}px;top:${oy}px;width:${size}px;height:${size}px`;
+    box.appendChild(b);
+    const ang = Math.random() * Math.PI * 2;
+    const v = 140 + Math.random() * 300;
+    const dx = Math.cos(ang) * v * 1.2;
+    const rise = -Math.abs(Math.sin(ang)) * v - 80;
+    const fall = innerHeight * (0.45 + Math.random() * 0.5);
+    const turn = (Math.random() - 0.5) * 720;
+    b.animate(
+      [
+        { transform: 'translate(-50%, -50%)', opacity: 1, easing: 'cubic-bezier(.2,.7,.4,1)' },
+        { transform: `translate(-50%, -50%) translate(${dx * 0.65}px, ${rise}px) rotate(${turn / 2}deg)`, opacity: 1, offset: 0.32, easing: 'cubic-bezier(.5,0,.9,.6)' },
+        { transform: `translate(-50%, -50%) translate(${dx}px, ${rise + fall}px) rotate(${turn}deg)`, opacity: 0 },
+      ],
+      { duration: 1500 + Math.random() * 900, delay: Math.random() * 140, fill: 'both' },
+    );
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 2800);
+}
+
+async function playFanfare() {
+  // el navegador solo deja sonar si ya diste algún clic en la página (y no encima de otra canción)
+  if (listen.on || !navigator.userActivation?.hasBeenActive) return;
+  try {
+    await orchestra.init();
+    orchestra.fanfare();
+  } catch {
+    // sin sonido: la celebración se ve igual
+  }
+}
+
+function showUnlockToast(s) {
+  $('#unlockCover').innerHTML = coverSVG(s.id);
+  $('#unlockTitle').textContent = s.title;
+  $('#unlockSub').textContent = `${s.genre}. Gracias por visitar Adfay: ya está en tu lista y en el tocadiscos.`;
+  const t = $('#unlockToast');
+  t.hidden = false;
+  t.classList.remove('in');
+  void t.offsetWidth;
+  t.classList.add('in');
+  armToastTimer();
+}
+// Se quita sola a los 14 s (contando solo el tiempo que se ve, y no mientras la tocas o la usas con el teclado).
+function armToastTimer() {
+  clearTimeout(unlockFx.hideTimer);
+  const t = $('#unlockToast');
+  if (t.matches(':hover, :focus-within')) return;
+  unlockFx.hideTimer = setTimeout(hideUnlockToast, 14000);
+}
+function hideUnlockToast() {
+  clearTimeout(unlockFx.hideTimer);
+  $('#unlockToast').hidden = true;
+}
+{
+  const t = $('#unlockToast');
+  t.addEventListener('pointerenter', () => clearTimeout(unlockFx.hideTimer));
+  t.addEventListener('focusin', () => clearTimeout(unlockFx.hideTimer));
+  t.addEventListener('pointerleave', () => !t.hidden && setTimeout(armToastTimer));
+  t.addEventListener('focusout', () => !t.hidden && setTimeout(armToastTimer));
+  document.addEventListener('keydown', (e) => e.code === 'Escape' && !t.hidden && hideUnlockToast());
+}
+$('#unlockClose').addEventListener('click', hideUnlockToast);
+$('#unlockListen').addEventListener('click', () => {
+  hideUnlockToast();
+  selectSong(SORPRESA_SONG);
+  if (!listen.on) startListening(songById(SORPRESA_SONG));
+});
+$('#unlockPlay').addEventListener('click', () => {
+  hideUnlockToast();
+  chooseSong(songById(SORPRESA_SONG));
+});
 
 function setRadio(groupAttr, value) {
   $$(`[data-${groupAttr}]`).forEach((b) => b.setAttribute('aria-checked', String(b.dataset[groupAttr] === value)));
@@ -1050,6 +1261,7 @@ function restCamera() {
 
 let tunedThisSession = false;
 async function chooseSong(song) {
+  if (!song || isLocked(song)) return;
   stopListening();
   // La primera vez con un tema, primero se leen sus reglas.
   if (!seen.has(settings.lesson)) {
@@ -1521,12 +1733,17 @@ function showResults() {
     localStorage.setItem(BEST_KEY, JSON.stringify(best));
     renderSongs();
   }
-  const idx = SONGS.indexOf(song);
-  const next = SONGS[idx + 1];
+  const next = nextSong(song);
   $('#nextBtn').hidden = !next;
   if (next) $('#nextBtn').textContent = `Siguiente canción: ${next.title}`;
   restCamera();
   show('results');
+}
+
+// La que sigue en la lista (la sorpresa, solo si ya se desbloqueó).
+function nextSong(s) {
+  const list = playable(SONGS, sorpresa.unlocked);
+  return list[list.indexOf(s) + 1];
 }
 
 function togglePause() {
@@ -1563,7 +1780,7 @@ $('#overMenuBtn').addEventListener('click', quitToMenu);
 $('#againBtn').addEventListener('click', () => chooseSong(song));
 $('#menuBtn').addEventListener('click', () => show('home'));
 $('#nextBtn').addEventListener('click', () => {
-  const next = SONGS[SONGS.indexOf(song) + 1];
+  const next = nextSong(song);
   if (next) chooseSong(next);
 });
 document.addEventListener('visibilitychange', () => {
@@ -1573,10 +1790,19 @@ document.addEventListener('visibilitychange', () => {
 // ---------- arranque ----------
 renderLessons();
 renderSongs();
+renderVisit();
 bindSetup();
 updateCamButton();
 show('home');
 requestAnimationFrame(frame);
+// Se desbloqueó pero no se alcanzó a celebrar (el navegador abrió Adfay en esta misma pestaña): ahora.
+if (sorpresa.unlocked && pendingCelebration(localStorage)) {
+  sorpresa.fresh = true;
+  settings.song = SORPRESA_SONG;
+  saveSettings();
+  renderSongs();
+  whenVisible(() => celebrate(), 700);
+}
 
 // Para pruebas desde la consola.
 window.batuta = { settings, selector, tracker, orchestra, band, input, crackAt, tune: { open: openTune, phase: setTunePhase }, get tunePhase() { return tunePhase; }, get tuneAsk() { return tuneAsk; }, get game() { return game; }, get round() { return round; }, get live() { return live; } };

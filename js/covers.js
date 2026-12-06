@@ -1,9 +1,23 @@
 // Portadas de las canciones: dibujos sencillos en blanco y negro con un toque de rojo,
 // como discos de una colección. Van en la lista de canciones y en el centro del vinilo.
+// La canción sorpresa (y su disco con candado) va en pixeles, con el carbón y el magenta de Adfay.
 
 const K = '#111';
 const W = '#fbfbf9';
 const R = '#c4122f';
+// la canción sorpresa va con los colores de Adfay: carbón y magenta
+const C = '#1e2226';
+const M = '#e10052';
+
+// Pixeles de 4×4 en una cuadrícula de 16×16 (las portadas de 8 bits): [[columna, renglón], ...]
+const px = (cells, fill) => `<path fill="${fill}" d="${cells.map(([c, r]) => `M${c * 4} ${r * 4}h4v4h-4z`).join('')}"/>`;
+// </> en pixeles: los picos magenta y la diagonal blanca
+const LT = [[3, 5], [4, 5], [2, 6], [3, 6], [1, 7], [2, 7], [1, 8], [2, 8], [2, 9], [3, 9], [3, 10], [4, 10]];
+const GT = LT.map(([c, r]) => [15 - c, r]);
+const SLASH = [[9, 4], [9, 5], [8, 6], [8, 7], [7, 8], [7, 9], [6, 10], [6, 11]]; // con una columna libre a cada lado
+// candado en pixeles: el arco y el cuerpo
+const SHACKLE = [[6, 2], [7, 2], [8, 2], [9, 2], [5, 3], [10, 3], [5, 4], [10, 4], [5, 5], [10, 5], [5, 6], [10, 6]];
+const BODY = Array.from({ length: 48 }, (_, i) => [4 + (i % 8), 7 + Math.floor(i / 8)]);
 
 const ART = {
   // luna sobre el mar
@@ -32,6 +46,10 @@ const ART = {
   // luna llena sobre un teclado
   luna: `<rect width="64" height="64" fill="${K}"/><circle cx="40" cy="21" r="12" fill="${W}"/><rect y="42" width="64" height="22" fill="${W}"/><path d="M9 42v22M18 42v22M27 42v22M36 42v22M45 42v22M54 42v22" stroke="${K}" stroke-width="1"/><g fill="${K}"><rect x="6.5" y="42" width="5" height="12"/><rect x="15.5" y="42" width="5" height="12"/><rect x="33.5" y="42" width="5" height="12"/><rect x="42.5" y="42" width="5" height="12"/><rect x="51.5" y="42" width="5" height="12"/></g><rect x="24.5" y="42" width="5" height="12" fill="${R}"/>`,
   neon: `<rect width="64" height="64" fill="${K}"/><circle cx="32" cy="30" r="13" fill="${R}"/><rect y="30" width="64" height="34" fill="${K}"/><g stroke="${W}" stroke-width="1"><path d="M0 34h64M0 39h64M0 46h64M0 55h64"/><path d="M32 30v34M32 30 8 64M32 30 56 64M32 30-14 64M32 30 78 64"/></g>`,
+  // la sorpresa: </> de 8 bits en magenta, sobre carbón, con la barra de carga abajo
+  codigo: `<rect width="64" height="64" fill="${C}"/>${px([...LT, ...GT], M)}${px(SLASH, W)}<rect x="12" y="51" width="40" height="3" fill="#3a3f45"/><rect x="12" y="51" width="28" height="3" fill="${M}"/>`,
+  // el disco misterioso (antes de visitar Adfay): un candado de 8 bits y unos destellos
+  sorpresa: `<rect width="64" height="64" fill="${C}"/>${px([...SHACKLE, ...BODY], M)}<circle cx="32" cy="38" r="3.2" fill="${C}"/><rect x="30.6" y="38" width="2.8" height="7" fill="${C}"/><path fill="${W}" d="M7 10h2v2H7zM55 7h2v2h-2zM51 55h2v2h-2zM10 53h2v2h-2z"/>`,
 };
 
 export function coverSVG(id, label = '') {
